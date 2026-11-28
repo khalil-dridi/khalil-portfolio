@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ProfileService } from '../../profile/data-access/profile.service';
@@ -16,10 +17,13 @@ export class Home {
   private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly sanitizer = inject(DomSanitizer);
   readonly profile = signal<PublicProfile | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
   readonly imageVersion = signal<number | null>(null);
+  readonly resumePreviewOpen = signal(false);
+  private previousBodyOverflow = '';
   private lastImageVersion = 0;
 
   constructor() {
@@ -47,6 +51,40 @@ export class Home {
   imageAlt(profile: PublicProfile): string {
     const name = this.fullName(profile);
     return name ? `Photo de ${name}` : 'Photo de profil';
+  }
+
+  openResumePreview(): void {
+    this.previousBodyOverflow = this.document.body.style.overflow;
+    this.resumePreviewOpen.set(true);
+    this.document.body.style.overflow = 'hidden';
+    queueMicrotask(() => this.document.querySelector<HTMLButtonElement>('.resume-close')?.focus());
+  }
+
+  closeResumePreview(): void {
+    this.resumePreviewOpen.set(false);
+    this.document.body.style.overflow = this.previousBodyOverflow;
+    queueMicrotask(() => this.document.querySelector<HTMLButtonElement>('.resume-preview-trigger')?.focus());
+  }
+
+  @HostListener('document:keydown.escape')
+  onPreviewKeydown(): void {
+    if (this.resumePreviewOpen()) this.closeResumePreview();
+  }
+
+  trustedResumeUrl(url: string | null): SafeResourceUrl | null {
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+  }
+
+  resumeViewerUrl(url: string | null): string | null {
+    if (!url) return null;
+    const hashIndex = url.indexOf('#');
+    const base = hashIndex < 0 ? url : url.slice(0, hashIndex);
+    const fragment = hashIndex < 0 ? '' : url.slice(hashIndex + 1);
+    const params = new URLSearchParams(fragment);
+    params.set('navpanes', '0');
+    params.set('pagemode', 'none');
+    params.set('view', 'FitH');
+    return `${base}#${params.toString()}`;
   }
 
   onPortraitPointerMove(event: PointerEvent): void {

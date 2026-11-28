@@ -19,4 +19,8 @@ public class AdminProfileController {
     @ResponseStatus(HttpStatus.OK)
     public ProfileImageResponse upload(@RequestPart("file") MultipartFile file) { return service.upload(file); }
     @DeleteMapping("/image") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete() { service.deleteImage(); }
+    @PostMapping(value="/resume", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResumeResponse uploadResume(@RequestPart("file") MultipartFile file) { return service.uploadResume(file); }
+    @DeleteMapping("/resume") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteResume() { service.deleteResume(); }
 }

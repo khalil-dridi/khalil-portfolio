@@ -22,10 +22,12 @@ import static org.mockito.Mockito.*;
 class ProfileServiceTest {
     @Mock ProfileRepository repository;
     @Mock ProfileImageStorageService storage;
+    @Mock ResumeStorageService resumeStorage;
+    @Mock ResumePdfValidator resumeValidator;
     @InjectMocks ProfileService service;
     private final ProfileMapper mapper = new ProfileMapper();
 
-    @BeforeEach void setUp() { service = new ProfileService(repository, mapper, storage); }
+    @BeforeEach void setUp() { service = new ProfileService(repository, mapper, storage, resumeStorage, resumeValidator); }
     private Profile profile() {
         try {
             Constructor<Profile> c=Profile.class.getDeclaredConstructor(); c.setAccessible(true);
@@ -33,6 +35,7 @@ class ProfileServiceTest {
         } catch (Exception e) { throw new AssertionError(e); }
     }
     private MockMultipartFile image() { return new MockMultipartFile("file","ignored.png","image/png",new byte[]{1,2,3}); }
+    private MockMultipartFile resume() { return new MockMultipartFile("file","my-cv.pdf","application/pdf","%PDF-1.7 body".getBytes(java.nio.charset.StandardCharsets.US_ASCII)); }
 
     @Test void retrievesPublicProfileFromSingletonRecord() {
         Profile p=profile(); p.update("Ada","Lovelace","Engineer","Bio","ada@example.com",null,"London",null,null,null,true);
@@ -58,6 +61,76 @@ class ProfileServiceTest {
         assertThatThrownBy(() -> service.update(new ProfileUpdateRequest(null,null,null,null,null,null,null,"javascript:alert(1)",null,null,null)))
                 .isInstanceOf(InvalidProfileException.class);
         verifyNoInteractions(repository);
+    }
+    @Test void resumeUploadStoresMetadataAndPreservesOtherProfileFields() {
+        Profile p=profile(); p.update("Ada","Lovelace",null,null,null,null,null,null,null,null,true);
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        when(resumeValidator.validate(any())).thenReturn(new ResumePdfValidator.ValidatedResume("%PDF-1.7".getBytes(), "my-cv.pdf"));
+        when(resumeStorage.store(any())).thenReturn(new StoredResume("https://res.cloudinary.com/cloud/raw/upload/cv.pdf", "folder/cv.pdf", "raw"));
+        when(repository.saveAndFlush(p)).thenReturn(p);
+        var response=service.uploadResume(resume());
+        assertThat(response.resumeUrl()).startsWith("https://"); assertThat(response.originalFilename()).isEqualTo("my-cv.pdf");
+        assertThat(p.getFirstName()).isEqualTo("Ada"); assertThat(p.getResumePublicId()).isEqualTo("folder/cv.pdf");
+        assertThat(p.getResumeResourceType()).isEqualTo("raw"); verify(resumeStorage, never()).delete(any(), any());
+    }
+    @Test void replacementDeletesOldAssetOnlyAfterCommitAndRollbackDeletesNewAsset() {
+        Profile p=profile(); p.setCloudinaryResume("https://old", "old/cv.pdf", "raw", "old.pdf");
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        when(resumeValidator.validate(any())).thenReturn(new ResumePdfValidator.ValidatedResume("%PDF-".getBytes(), "new.pdf"));
+        when(resumeStorage.store(any())).thenReturn(new StoredResume("https://new", "new/cv.pdf", "raw"));
+        when(repository.saveAndFlush(p)).thenReturn(p);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.uploadResume(resume()); verify(resumeStorage, never()).delete("old/cv.pdf", "raw");
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(org.springframework.transaction.support.TransactionSynchronization.STATUS_COMMITTED));
+            verify(resumeStorage).delete("old/cv.pdf", "raw"); verify(resumeStorage, never()).delete("new/cv.pdf", "raw");
+        } finally { TransactionSynchronizationManager.clearSynchronization(); }
+
+        p.setCloudinaryResume("https://old", "old/cv.pdf", "raw", "old.pdf");
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.uploadResume(resume());
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(resumeStorage).delete("new/cv.pdf", "raw");
+        } finally { TransactionSynchronizationManager.clearSynchronization(); }
+    }
+    @Test void failedCloudinaryUploadLeavesExistingResumeUntouched() {
+        Profile p=profile(); p.setCloudinaryResume("https://old", "old/cv.pdf", "raw", "old.pdf");
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        when(resumeValidator.validate(any())).thenReturn(new ResumePdfValidator.ValidatedResume("%PDF-".getBytes(), "new.pdf"));
+        when(resumeStorage.store(any())).thenThrow(new ResumeStorageException("Cloudinary resume upload failed", new java.io.IOException()));
+        assertThatThrownBy(() -> service.uploadResume(resume())).isInstanceOf(ResumeStorageException.class);
+        assertThat(p.getResumeUrl()).isEqualTo("https://old"); assertThat(p.getResumePublicId()).isEqualTo("old/cv.pdf");
+        verify(repository, never()).saveAndFlush(any()); verify(resumeStorage, never()).delete(any(), any());
+    }
+    @Test void databaseFailureCleansNewAssetAndLeavesOldMetadata() {
+        Profile p=profile(); p.setCloudinaryResume("https://old", "old/cv.pdf", "raw", "old.pdf");
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        when(resumeValidator.validate(any())).thenReturn(new ResumePdfValidator.ValidatedResume("%PDF-".getBytes(), "new.pdf"));
+        when(resumeStorage.store(any())).thenReturn(new StoredResume("https://new", "new/cv.pdf", "raw"));
+        when(repository.saveAndFlush(p)).thenThrow(new IllegalStateException("database failure"));
+        assertThatThrownBy(() -> service.uploadResume(resume())).isInstanceOf(IllegalStateException.class);
+        verify(resumeStorage).delete("new/cv.pdf", "raw"); verify(resumeStorage, never()).delete("old/cv.pdf", "raw");
+        verify(repository).saveAndFlush(p);
+    }
+    @Test void normalProfileUpdateWithOmittedResumePreservesCloudinaryReferenceAndExternalResumeWorks() {
+        Profile p=profile(); p.setCloudinaryResume("https://cloud/cv.pdf", "folder/cv.pdf", "raw", "cv.pdf");
+        when(repository.findById(1L)).thenReturn(Optional.of(p)); when(repository.save(p)).thenReturn(p);
+        service.update(new ProfileUpdateRequest("Updated",null,null,null,null,null,null,null,null,null,null));
+        assertThat(p.getResumeUrl()).isEqualTo("https://cloud/cv.pdf"); assertThat(p.getResumePublicId()).isEqualTo("folder/cv.pdf");
+        service.update(new ProfileUpdateRequest(null,null,null,null,null,null,null,"https://example.com/legacy.pdf",null,null,null));
+        assertThat(p.getResumeUrl()).isEqualTo("https://example.com/legacy.pdf"); assertThat(p.getResumePublicId()).isNull();
+    }
+    @Test void deletingResumeClearsReferencesAndDefersCloudinaryCleanup() {
+        Profile p=profile(); p.setCloudinaryResume("https://cloud/cv.pdf", "folder/cv.pdf", "raw", "cv.pdf");
+        when(repository.findById(1L)).thenReturn(Optional.of(p)); when(repository.saveAndFlush(p)).thenReturn(p);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.deleteResume(); assertThat(p.getResumeUrl()).isNull(); assertThat(p.getResumePublicId()).isNull();
+            verify(resumeStorage, never()).delete(any(), any());
+            TransactionSynchronizationManager.getSynchronizations().forEach(s -> s.afterCompletion(org.springframework.transaction.support.TransactionSynchronization.STATUS_COMMITTED));
+            verify(resumeStorage).delete("folder/cv.pdf", "raw");
+        } finally { TransactionSynchronizationManager.clearSynchronization(); }
     }
     @Test void uploadWithoutOldImageSetsNewKeyAndReturnsLocation() {
         Profile p=profile(); when(repository.findById(1L)).thenReturn(Optional.of(p));

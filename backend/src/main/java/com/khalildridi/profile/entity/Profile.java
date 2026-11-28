@@ -23,6 +23,9 @@ public class Profile {
     @Column(length = 180) private String location;
     @Column(name = "profile_image_path", length = 255) private String profileImagePath;
     @Column(name = "resume_url", length = 2048) private String resumeUrl;
+    @Column(name = "resume_public_id", length = 255) private String resumePublicId;
+    @Column(name = "resume_resource_type", length = 20) private String resumeResourceType;
+    @Column(name = "resume_original_filename", length = 255) private String resumeOriginalFilename;
     @Column(name = "github_url", length = 2048) private String githubUrl;
     @Column(name = "linkedin_url", length = 2048) private String linkedinUrl;
     @Column(nullable = false) private boolean availability;
@@ -45,4 +48,18 @@ public class Profile {
         if (availability != null) this.availability = availability;
     }
     public void setProfileImagePath(String path) { this.profileImagePath = path; }
+    public void setCloudinaryResume(String url, String publicId, String resourceType, String originalFilename) {
+        this.resumeUrl = url;
+        this.resumePublicId = publicId;
+        this.resumeResourceType = resourceType;
+        this.resumeOriginalFilename = originalFilename;
+    }
+    public void setExternalResumeUrl(String url) {
+        this.resumeUrl = url;
+        this.resumePublicId = null;
+        this.resumeResourceType = null;
+        this.resumeOriginalFilename = null;
+    }
+    public void setResumeUrl(String url) { this.resumeUrl = url; }
+    public void clearResume() { setExternalResumeUrl(null); }
 }
