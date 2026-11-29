@@ -1,3 +1,4 @@
+import { HttpEventType } from '@angular/common/http';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -56,11 +57,15 @@ describe('ProjectService', () => {
     expect(image.request.body instanceof FormData).toBeTrue();
     expect((image.request.body as FormData).get('file')).toBe(file);
     expect(image.request.headers.has('Content-Type')).toBeFalse();
+    expect(image.request.reportProgress).toBeTrue();
+    expect(image.request.responseType).toBe('json');
+    image.event({ type: HttpEventType.UploadProgress, loaded: 5, total: 10 });
     image.flush({ mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' });
     service.uploadAdminVideo(7, file).subscribe();
     const video = http.expectOne({ method: 'POST', url: '/api/admin/projects/7/video' });
     expect(video.request.body instanceof FormData).toBeTrue();
     expect(video.request.headers.has('Content-Type')).toBeFalse();
+    expect(video.request.reportProgress).toBeTrue();
     video.flush({ mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' });
   });
 

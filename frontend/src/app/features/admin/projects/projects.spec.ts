@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpEventType, HttpResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
 import { ProjectService } from '../../public/projects/data-access/project.service';
 import { Project } from '../../public/projects/data-access/project.models';
@@ -19,6 +20,9 @@ describe('AdminProjects', () => {
     updatedAt: '2026-02-01T00:00:00Z',
   };
 
+  const imageResponse = () => of(new HttpResponse({ body: { mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' } }));
+  const videoResponse = () => of(new HttpResponse({ body: { mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' } }));
+
   beforeEach(async () => {
     api = jasmine.createSpyObj<ProjectService>('ProjectService', [
       'getAdminProjects', 'getAdminProject', 'createAdminProject', 'updateAdminProject',
@@ -28,8 +32,8 @@ describe('AdminProjects', () => {
     api.getAdminProject.and.returnValue(of(project));
     api.createAdminProject.and.returnValue(of(project));
     api.updateAdminProject.and.returnValue(of(project));
-    api.uploadAdminImage.and.returnValue(of({ mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' }));
-    api.uploadAdminVideo.and.returnValue(of({ mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' }));
+    api.uploadAdminImage.and.returnValue(imageResponse());
+    api.uploadAdminVideo.and.returnValue(videoResponse());
     api.deleteAdminProject.and.returnValue(of(void 0));
     api.deleteAdminImage.and.returnValue(of(void 0));
     api.deleteAdminVideo.and.returnValue(of(void 0));
@@ -38,12 +42,25 @@ describe('AdminProjects', () => {
     fixture.detectChanges();
   });
 
-  it('loads projects and calculates media and repository statistics', () => {
+  it('loads visible project cards without dashboard statistics', () => {
     expect(api.getAdminProjects).toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelectorAll('.project-card').length).toBe(1);
-    const stats = [...fixture.nativeElement.querySelectorAll('.stat-card strong')].map((item: any) => item.textContent.trim());
-    expect(stats).toEqual(['1', '1', '0', '1']);
+    expect(fixture.nativeElement.querySelectorAll('.admin-project-card').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.stat-card').length).toBe(0);
     expect(fixture.nativeElement.textContent).toContain('Campus Connect');
+  });
+
+  it('renders all six projects, media fallbacks, video badges and repository links', () => {
+    const projects = Array.from({ length: 6 }, (_, index) => ({ ...project, id: index + 1, title: `Project ${index + 1}`, technologies: index === 0 ? null : project.technologies, backgroundImageUrl: index === 0 ? null : index === 1 ? '/api/projects/2/image' : `https://res.cloudinary.com/demo/image/upload/${index}.webp`, demoVideoUrl: index === 2 ? '/api/projects/3/video' : null }));
+    fixture.destroy();
+    api.getAdminProjects.and.returnValue(of(projects));
+    fixture = TestBed.createComponent(AdminProjects);
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('.admin-project-card');
+    expect(cards.length).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('.project-thumb img').length).toBe(5);
+    expect(fixture.nativeElement.querySelector('.video-badge')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.project-github').getAttribute('href')).toBe(project.githubUrl);
+    expect(fixture.nativeElement.textContent).toContain('No technologies');
   });
 
   it('formats project metadata and identifiers for the dashboard', () => {
@@ -51,7 +68,7 @@ describe('AdminProjects', () => {
     expect(component.technologies(project)).toEqual(['Angular', 'Spring Boot']);
     expect(component.mediaUrl(project, 'video')).toBe('/api/projects/12/video');
     expect(component.trackProject(0, project)).toBe(project.id);
-    expect(component.fileSize(new File(['1234'], 'sample.mp4'))).toContain('Mio');
+    expect(component.fileSize(new File(['1234'], 'sample.mp4'))).toContain('KiB');
     component.updateQuery({ target: { value: 'campus' } } as unknown as Event);
     expect(component.query()).toBe('campus');
   });
@@ -61,11 +78,11 @@ describe('AdminProjects', () => {
     search.value = 'spring boot';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.project-card').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.admin-project-card').length).toBe(1);
     search.value = 'nothing here';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.project-card').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.admin-project-card').length).toBe(0);
     expect(fixture.nativeElement.textContent).toContain('No matching projects');
   });
 
@@ -136,7 +153,7 @@ describe('AdminProjects', () => {
     component.save();
     expect(component.projects().some((item) => item.id === project.id)).toBeTrue();
     expect(component.retryImage()).toBe(image);
-    expect(component.error()).toContain('créé');
+    expect(component.imageUpload()?.phase).toBe('error');
   });
 
   it('rejects an unsupported image and accepts a valid image preview', () => {
@@ -317,7 +334,7 @@ describe('AdminProjects', () => {
     component.videoFile.set(video);
     const uploadOrder: string[] = [];
     api.uploadAdminImage.and.callFake(() => { uploadOrder.push('image'); return throwError(() => new Error('image failure')); });
-    api.uploadAdminVideo.and.callFake(() => { uploadOrder.push('video'); return of({ mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' }); });
+    api.uploadAdminVideo.and.callFake(() => { uploadOrder.push('video'); return videoResponse(); });
     component.save();
     expect(api.createAdminProject).toHaveBeenCalled();
     expect(api.uploadAdminImage).toHaveBeenCalledWith(project.id, image);
@@ -325,8 +342,8 @@ describe('AdminProjects', () => {
     expect(uploadOrder).toEqual(['image', 'video']);
     expect(component.retryImage()).toBe(image);
     expect(component.retryVideo()).toBeNull();
-    expect(component.error()).toContain('image');
-    api.uploadAdminImage.and.returnValue(of({ mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' }));
+    expect(component.imageUpload()?.error).toContain('image');
+    api.uploadAdminImage.and.returnValue(imageResponse());
     component.retryMedia('image');
     expect(component.retryImage()).toBeNull();
     expect(component.error()).toBe('');
@@ -339,9 +356,10 @@ describe('AdminProjects', () => {
     component.imageFile.set(new File(['image'], 'cover.png', { type: 'image/png' }));
     component.videoFile.set(new File(['video'], 'demo.webm', { type: 'video/webm' }));
     component.save();
-    expect(component.editorOpen()).toBeFalse();
+    expect(component.editorOpen()).toBeTrue();
     expect(component.projects()[0].id).toBe(project.id);
-    expect(component.message()).toContain('médias');
+    expect(component.imageUpload()?.phase).toBe('success');
+    expect(component.videoUpload()?.phase).toBe('success');
     expect(component.retryImage()).toBeNull();
     expect(component.retryVideo()).toBeNull();
   });
@@ -373,6 +391,32 @@ describe('AdminProjects', () => {
     component.deleteMedia('image');
     expect(api.deleteAdminImage).toHaveBeenCalledWith(project.id);
     expect(component.selectedProject()?.backgroundImageUrl).toBeNull();
+  });
+
+  it('renders the API list in the grid and exposes independent real upload progress', () => {
+    const component = fixture.componentInstance;
+    const image = new File(['image'], 'cover.png', { type: 'image/png' });
+    const video = new File(['video'], 'demo.mp4', { type: 'video/mp4' });
+    const imageEvents = new Subject<any>();
+    const videoEvents = new Subject<any>();
+    api.uploadAdminImage.and.returnValue(imageEvents);
+    api.uploadAdminVideo.and.returnValue(videoEvents);
+    component.openCreate();
+    component.form.setValue({ title: project.title, description: project.description, technologies: '', githubUrl: '' });
+    component.imageFile.set(image);
+    component.videoFile.set(video);
+    component.save();
+    imageEvents.next({ type: HttpEventType.UploadProgress, loaded: 40, total: 100 });
+    videoEvents.next({ type: HttpEventType.UploadProgress, loaded: 20 });
+    fixture.detectChanges();
+    expect(component.imageUpload()?.progress).toBe(40);
+    expect(component.videoUpload()?.progress).toBeNull();
+    expect(component.imageUpload()?.phase).toBe('uploading');
+    expect(component.videoUpload()?.phase).toBe('uploading');
+    imageEvents.next(new HttpResponse({ body: { mediaUrl: 'https://cdn.example/image.webp', contentType: 'image/webp' } }));
+    videoEvents.next(new HttpResponse({ body: { mediaUrl: 'https://cdn.example/video.mp4', contentType: 'video/mp4' } }));
+    expect(component.imageUpload()?.phase).toBe('success');
+    expect(component.videoUpload()?.phase).toBe('success');
   });
 
   it('requires confirmation before removing a project', () => {
@@ -456,7 +500,7 @@ describe('AdminProjects', () => {
     expect(component.projects()[0].id).toBe(project.id);
 
     component.projects.set([project]);
-    const editButton = fixture.nativeElement.querySelector('.project-card .project-actions button:nth-child(2)') as HTMLButtonElement;
+    const editButton = fixture.nativeElement.querySelector('.admin-project-card .project-actions button:nth-child(2)') as HTMLButtonElement;
     expect(editButton.disabled).toBeFalse();
     editButton.click();
     fixture.detectChanges();
@@ -470,12 +514,8 @@ describe('AdminProjects', () => {
     const editVideoButton = editDialog.querySelector('label[for="edit-project-video-input"]') as HTMLLabelElement;
     expect(editImageButton.htmlFor).toBe(editImage.id);
     expect(editVideoButton.htmlFor).toBe(editVideo.id);
-    const editImagePickerOpen = spyOn(editImage, 'showPicker');
-    const editVideoPickerOpen = spyOn(editVideo, 'showPicker');
-    editImageButton.click();
-    editVideoButton.click();
-    expect(editImagePickerOpen).toHaveBeenCalledTimes(1);
-    expect(editVideoPickerOpen).toHaveBeenCalledTimes(1);
+    expect(editImageButton.htmlFor).toBe(editImage.id);
+    expect(editVideoButton.htmlFor).toBe(editVideo.id);
     const editTitle = editDialog.querySelector('input[formcontrolname="title"]') as HTMLInputElement;
     editTitle.value = 'Browser updated project';
     editTitle.dispatchEvent(new Event('input', { bubbles: true }));

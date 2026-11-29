@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Project } from './project.models';
@@ -23,14 +23,14 @@ export class ProjectService {
   createAdminProject(project: ProjectWriteRequest): Observable<Project> { return this.http.post<Project>('/api/admin/projects', project); }
   updateAdminProject(id: number, project: ProjectWriteRequest): Observable<Project> { return this.http.put<Project>(`/api/admin/projects/${id}`, project); }
   deleteAdminProject(id: number): Observable<void> { return this.http.delete<void>(`/api/admin/projects/${id}`); }
-  uploadAdminImage(id: number, file: File): Observable<ProjectMediaResponse> { return this.uploadMedia(`/api/admin/projects/${id}/image`, file); }
+  uploadAdminImage(id: number, file: File): Observable<HttpEvent<ProjectMediaResponse>> { return this.uploadMedia(`/api/admin/projects/${id}/image`, file); }
   deleteAdminImage(id: number): Observable<void> { return this.http.delete<void>(`/api/admin/projects/${id}/image`); }
-  uploadAdminVideo(id: number, file: File): Observable<ProjectMediaResponse> { return this.uploadMedia(`/api/admin/projects/${id}/video`, file); }
+  uploadAdminVideo(id: number, file: File): Observable<HttpEvent<ProjectMediaResponse>> { return this.uploadMedia(`/api/admin/projects/${id}/video`, file); }
   deleteAdminVideo(id: number): Observable<void> { return this.http.delete<void>(`/api/admin/projects/${id}/video`); }
 
-  private uploadMedia(url: string, file: File): Observable<ProjectMediaResponse> {
+  private uploadMedia(url: string, file: File): Observable<HttpEvent<ProjectMediaResponse>> {
     const body = new FormData();
     body.append('file', file);
-    return this.http.post<ProjectMediaResponse>(url, body);
+    return this.http.post<ProjectMediaResponse>(url, body, { reportProgress: true, observe: 'events' });
   }
 }
