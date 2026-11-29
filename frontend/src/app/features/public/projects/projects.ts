@@ -19,6 +19,7 @@ export class Projects {
   readonly error = signal('');
   readonly selected = signal<Project | null>(null);
   readonly modal = signal<ProjectModal>('description');
+  readonly videoPlaybackError = signal(false);
   private pointerStartX: number | null = null;
 
   constructor() { this.load(); }
@@ -88,6 +89,7 @@ export class Projects {
   }
 
   open(project: Project, modal: ProjectModal): void {
+    this.videoPlaybackError.set(false);
     this.selected.set(project);
     this.modal.set(modal);
     if (this.dialog && !this.dialog.nativeElement.open) this.dialog.nativeElement.showModal();

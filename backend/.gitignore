@@ -1,4 +1,6 @@
 target/
+/var/project-media/images/
+/var/project-media/videos/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

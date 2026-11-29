@@ -13,6 +13,8 @@ import com.khalildridi.project.exception.InvalidProjectMediaException;
 import com.khalildridi.project.exception.ProjectMediaTooLargeException;
 import com.khalildridi.project.exception.UnsupportedProjectMediaFormatException;
 import com.khalildridi.project.exception.ProjectMediaStorageException;
+import com.khalildridi.project.exception.CloudinaryProjectMediaNotConfiguredException;
+import com.khalildridi.project.exception.CloudinaryProjectMediaStorageException;
 import com.khalildridi.project.dto.PublicProjectResponse;
 import com.khalildridi.project.service.ProjectService;
 import org.junit.jupiter.api.Test;
@@ -130,6 +132,17 @@ class ProjectControllerTest {
         when(service.image(96L)).thenThrow(new ProjectMediaTooLargeException());
         mvc.perform(get("/api/projects/96/image")).andExpect(status().isPayloadTooLarge());
         when(service.image(95L)).thenThrow(new UnsupportedProjectMediaFormatException());
-        mvc.perform(get("/api/projects/95/image")).andExpect(status().isUnsupportedMediaType());
+        mvc.perform(get("/api/projects/95/image")).andExpect(status().isBadRequest());
+    }
+
+    @Test void mapsCloudinaryAvailabilityAndProviderFailuresToGatewayStatuses() throws Exception {
+        when(service.uploadImage(eq(1L), any())).thenThrow(new CloudinaryProjectMediaNotConfiguredException());
+        mvc.perform(multipart("/api/admin/projects/1/image").file("file", new byte[]{1})
+                        .with(jwt().authorities(admin)).with(csrf()))
+                .andExpect(status().isServiceUnavailable());
+        when(service.uploadVideo(eq(1L), any())).thenThrow(new CloudinaryProjectMediaStorageException("provider failed", new java.io.IOException()));
+        mvc.perform(multipart("/api/admin/projects/1/video").file("file", new byte[]{1})
+                        .with(jwt().authorities(admin)).with(csrf()))
+                .andExpect(status().isBadGateway());
     }
 }

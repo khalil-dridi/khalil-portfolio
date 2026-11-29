@@ -94,7 +94,7 @@ export class AdminProjects implements OnDestroy {
   uploadSelected(kind: MediaKind): void {
     const project = this.detailsProject(); const file = kind === 'image' ? this.imageFile() : this.videoFile(); if (!project || !file || this.uploading()) return;
     this.retryProject.set(project); this.uploading.set(kind); const request = kind === 'image' ? this.api.uploadAdminImage(project.id, file) : this.api.uploadAdminVideo(project.id, file);
-    request.subscribe({ next: () => { const updated = { ...project, [kind === 'image' ? 'backgroundImageUrl' : 'demoVideoUrl']: `${this.mediaUrl(project, kind)}?v=${Date.now()}` }; this.detailsProject.set(updated); this.projects.update((items) => items.map((p) => p.id === updated.id ? updated : p)); this.uploading.set(null); this.removeImageSelection(); this.removeVideoSelection(); this.message.set(kind === 'image' ? 'Image mise à jour.' : 'Vidéo mise à jour.'); }, error: (e: unknown) => { this.uploading.set(null); this.error.set(this.friendlyError(e, `Échec de l’envoi ${kind === 'image' ? 'de l’image' : 'de la vidéo'}.`)); } });
+    request.subscribe({ next: (result) => { const updated = { ...project, [kind === 'image' ? 'backgroundImageUrl' : 'demoVideoUrl']: result.mediaUrl }; this.detailsProject.set(updated); this.projects.update((items) => items.map((p) => p.id === updated.id ? updated : p)); this.uploading.set(null); this.removeImageSelection(); this.removeVideoSelection(); this.message.set(kind === 'image' ? 'Image mise à jour.' : 'Vidéo mise à jour.'); }, error: (e: unknown) => { this.uploading.set(null); this.error.set(this.friendlyError(e, `Échec de l’envoi ${kind === 'image' ? 'de l’image' : 'de la vidéo'}.`)); } });
   }
   deleteMedia(kind: MediaKind): void {
     const project = this.detailsProject(); if (!project || this.deletingMedia()) return; this.deletingMedia.set(kind);
@@ -110,7 +110,7 @@ export class AdminProjects implements OnDestroy {
   }
   private mediaUpload(project: Project, kind: MediaKind, file: File, clearRetry: boolean, done?: (success: boolean) => void): void {
     const request = kind === 'image' ? this.api.uploadAdminImage(project.id, file) : this.api.uploadAdminVideo(project.id, file);
-    request.subscribe({ next: () => { this.projects.update((items) => items.map((p) => p.id === project.id ? { ...p, [kind === 'image' ? 'backgroundImageUrl' : 'demoVideoUrl']: `/api/projects/${project.id}/${kind === 'image' ? 'image' : 'video'}?v=${Date.now()}` } : p)); if (clearRetry) { kind === 'image' ? this.retryImage.set(null) : this.retryVideo.set(null); this.error.set(''); } done?.(true); }, error: () => { if (clearRetry) this.error.set(`Échec de l’envoi ${kind}. Vous pouvez réessayer.`); done?.(false); } });
+    request.subscribe({ next: (result) => { this.projects.update((items) => items.map((p) => p.id === project.id ? { ...p, [kind === 'image' ? 'backgroundImageUrl' : 'demoVideoUrl']: result.mediaUrl } : p)); if (clearRetry) { kind === 'image' ? this.retryImage.set(null) : this.retryVideo.set(null); this.error.set(''); } done?.(true); }, error: () => { if (clearRetry) this.error.set(`Échec de l’envoi ${kind}. Vous pouvez réessayer.`); done?.(false); } });
   }
   private selectFile(event: Event, kind: MediaKind): void {
     const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return; this.error.set('');
@@ -137,6 +137,8 @@ export class AdminProjects implements OnDestroy {
     if (status === 403) return 'Accès refusé. Votre session de sécurité a peut-être expiré; rechargez la page.';
     if (status === 404) return 'Ce projet ou ce média n’existe plus. Actualisez la liste.';
     if (status === 413) return 'Le fichier dépasse la taille maximale autorisée.';
+    if (status === 502) return 'Le fournisseur de stockage des médias est temporairement indisponible. Réessayez.';
+    if (status === 503) return 'Le stockage des médias n’est pas configuré sur le serveur.';
     if (status === 415) return 'Ce format de fichier n’est pas pris en charge.';
     if (status === 500) return 'Le serveur n’a pas pu enregistrer la modification. Réessayez plus tard.';
     return fallback;

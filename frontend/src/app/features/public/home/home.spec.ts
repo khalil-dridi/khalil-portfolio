@@ -34,7 +34,21 @@ describe('Home', () => {
     expect(text).toContain('Ada Lovelace');
     expect(text).toContain('Software engineer');
     expect(text).toContain('Disponible pour de nouvelles opportunités');
-    expect(fixture.nativeElement.querySelector('a[href="https://example.test/cv.pdf"]')).not.toBeNull();
+    const previewButton = fixture.nativeElement.querySelector('button.resume-preview-trigger') as HTMLButtonElement;
+    expect(previewButton.textContent).toContain('Inspecter le CV');
+    previewButton.click();
+    fixture.detectChanges();
+
+    const preview = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(preview).not.toBeNull();
+    expect(preview.querySelector('iframe[title="Aperçu du CV"]')?.getAttribute('src'))
+      .toBe('https://example.test/cv.pdf#navpanes=0&pagemode=none&view=FitH');
+    expect(preview.querySelector('a.resume-download-link')?.getAttribute('href'))
+      .toBe('https://example.test/cv.pdf');
+    expect(preview.querySelector('a.resume-download-link')?.textContent).toContain('Télécharger le CV');
+    fixture.nativeElement.querySelector('button.resume-close').click();
+    fixture.detectChanges();
+
     expect(fixture.nativeElement.querySelector('a[href="https://github.com/ada"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="https://linkedin.com/in/ada"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-profile-image img')?.getAttribute('src')).toMatch(/^\/api\/profile\/image\?v=/);

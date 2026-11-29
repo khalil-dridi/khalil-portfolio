@@ -28,8 +28,8 @@ describe('AdminProjects', () => {
     api.getAdminProject.and.returnValue(of(project));
     api.createAdminProject.and.returnValue(of(project));
     api.updateAdminProject.and.returnValue(of(project));
-    api.uploadAdminImage.and.returnValue(of({}));
-    api.uploadAdminVideo.and.returnValue(of({}));
+    api.uploadAdminImage.and.returnValue(of({ mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' }));
+    api.uploadAdminVideo.and.returnValue(of({ mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' }));
     api.deleteAdminProject.and.returnValue(of(void 0));
     api.deleteAdminImage.and.returnValue(of(void 0));
     api.deleteAdminVideo.and.returnValue(of(void 0));
@@ -317,7 +317,7 @@ describe('AdminProjects', () => {
     component.videoFile.set(video);
     const uploadOrder: string[] = [];
     api.uploadAdminImage.and.callFake(() => { uploadOrder.push('image'); return throwError(() => new Error('image failure')); });
-    api.uploadAdminVideo.and.callFake(() => { uploadOrder.push('video'); return of({}); });
+    api.uploadAdminVideo.and.callFake(() => { uploadOrder.push('video'); return of({ mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' }); });
     component.save();
     expect(api.createAdminProject).toHaveBeenCalled();
     expect(api.uploadAdminImage).toHaveBeenCalledWith(project.id, image);
@@ -326,7 +326,7 @@ describe('AdminProjects', () => {
     expect(component.retryImage()).toBe(image);
     expect(component.retryVideo()).toBeNull();
     expect(component.error()).toContain('image');
-    api.uploadAdminImage.and.returnValue(of({}));
+    api.uploadAdminImage.and.returnValue(of({ mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' }));
     component.retryMedia('image');
     expect(component.retryImage()).toBeNull();
     expect(component.error()).toBe('');
@@ -369,7 +369,7 @@ describe('AdminProjects', () => {
     component.imageFile.set(new File(['image'], 'cover.png', { type: 'image/png' }));
     component.uploadSelected('image');
     expect(api.uploadAdminImage).toHaveBeenCalledWith(project.id, jasmine.any(File));
-    expect(component.selectedProject()?.backgroundImageUrl).toContain('?v=');
+    expect(component.selectedProject()?.backgroundImageUrl).toBe('https://res.cloudinary.com/demo/image/upload/project.png');
     component.deleteMedia('image');
     expect(api.deleteAdminImage).toHaveBeenCalledWith(project.id);
     expect(component.selectedProject()?.backgroundImageUrl).toBeNull();

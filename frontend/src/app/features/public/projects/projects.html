@@ -50,7 +50,8 @@
         <button type="button" class="modal-close" aria-label="Close dialog" (click)="close()">×</button>
         @if (modal() === 'demo') {
           <p class="eyebrow">PROJECT DEMO</p><h2>{{ project.title }}</h2>
-          @if (mediaUrl(project.demoVideoUrl); as video) { <video class="demo-player" controls playsinline [src]="video">Your browser does not support video playback.</video> }
+          @if (mediaUrl(project.demoVideoUrl); as video) { <video class="demo-player" controls playsinline preload="metadata" [src]="video" (error)="videoPlaybackError.set(true)">Your browser does not support video playback.</video>
+          @if (videoPlaybackError()) { <p class="unavailable" role="alert">This demo video could not be loaded. Please try again later.</p> } }
           @else { <div class="unavailable"><span aria-hidden="true">▷</span><h3>No demo available yet</h3><p>A video walkthrough for this project is not available yet.</p></div> }
         } @else if (modal() === 'github') {
           <div class="github-heading"><span class="github-icon" aria-hidden="true">⌘</span><div><p class="eyebrow">SOURCE CODE</p><h2>{{ project.title }}</h2></div></div>

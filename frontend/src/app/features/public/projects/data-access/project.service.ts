@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { Project } from './project.models';
 
 export type ProjectWriteRequest = Pick<Project, 'title' | 'description' | 'technologies' | 'githubUrl'>;
+export interface ProjectMediaResponse { mediaUrl: string; contentType: string; }
 
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
@@ -22,14 +23,14 @@ export class ProjectService {
   createAdminProject(project: ProjectWriteRequest): Observable<Project> { return this.http.post<Project>('/api/admin/projects', project); }
   updateAdminProject(id: number, project: ProjectWriteRequest): Observable<Project> { return this.http.put<Project>(`/api/admin/projects/${id}`, project); }
   deleteAdminProject(id: number): Observable<void> { return this.http.delete<void>(`/api/admin/projects/${id}`); }
-  uploadAdminImage(id: number, file: File): Observable<unknown> { return this.uploadMedia(`/api/admin/projects/${id}/image`, file); }
+  uploadAdminImage(id: number, file: File): Observable<ProjectMediaResponse> { return this.uploadMedia(`/api/admin/projects/${id}/image`, file); }
   deleteAdminImage(id: number): Observable<void> { return this.http.delete<void>(`/api/admin/projects/${id}/image`); }
-  uploadAdminVideo(id: number, file: File): Observable<unknown> { return this.uploadMedia(`/api/admin/projects/${id}/video`, file); }
+  uploadAdminVideo(id: number, file: File): Observable<ProjectMediaResponse> { return this.uploadMedia(`/api/admin/projects/${id}/video`, file); }
   deleteAdminVideo(id: number): Observable<void> { return this.http.delete<void>(`/api/admin/projects/${id}/video`); }
 
-  private uploadMedia(url: string, file: File): Observable<unknown> {
+  private uploadMedia(url: string, file: File): Observable<ProjectMediaResponse> {
     const body = new FormData();
     body.append('file', file);
-    return this.http.post(url, body);
+    return this.http.post<ProjectMediaResponse>(url, body);
   }
 }

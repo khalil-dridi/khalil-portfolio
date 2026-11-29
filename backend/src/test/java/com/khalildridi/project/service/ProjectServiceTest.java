@@ -136,6 +136,24 @@ class ProjectServiceTest {
         assertEquals("old.webm", p.getDemoVideoPath()); verify(storage, times(2)).deleteVideo("new.mp4");
     }
 
+    @Test void cloudinaryUploadsPersistMetadataAndExposeProviderUrls() {
+        Project p = project("Cloud");
+        p.setBackgroundImagePath("old.png");
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+        when(repository.saveAndFlush(p)).thenReturn(p);
+        when(storage.storeImage(any())).thenReturn(new StoredProjectMedia(null, "image/webp",
+                "https://res.cloudinary.com/demo/image/upload/x.webp", "khalil-portfolio/projects/images/project-image",
+                "image", "webp", "CLOUDINARY"));
+
+        var response = service.uploadImage(1L, file());
+
+        assertEquals("https://res.cloudinary.com/demo/image/upload/x.webp", response.mediaUrl());
+        assertEquals("CLOUDINARY", p.getBackgroundImageProvider());
+        assertEquals("khalil-portfolio/projects/images/project-image", p.getBackgroundImagePublicId());
+        assertEquals(response.mediaUrl(), service.publicProject(1L).backgroundImageUrl());
+        verify(storage).deleteImage("old.png");
+    }
+
     @Test void mediaRetrievalReturnsResourcesAndMapsMissingAndIoFailures() throws Exception {
         Project p = project("A"); p.setBackgroundImagePath("picture.png"); p.setDemoVideoPath("movie.webm");
         when(repository.findById(1L)).thenReturn(Optional.of(p));

@@ -31,10 +31,12 @@ public class ProjectMapper {
     }
 
     private String imageUrl(Project project) {
+        if ("CLOUDINARY".equals(project.getBackgroundImageProvider())) return project.getBackgroundImageUrl();
         return project.getBackgroundImagePath() == null ? null : "/api/projects/" + project.getId() + "/image";
     }
 
     private String videoUrl(Project project) {
+        if ("CLOUDINARY".equals(project.getDemoVideoProvider())) return project.getDemoVideoUrl();
         return project.getDemoVideoPath() == null ? null : "/api/projects/" + project.getId() + "/video";
     }
 

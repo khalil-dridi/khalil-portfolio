@@ -78,10 +78,14 @@ public class ProjectService {
         Project project = project(id);
         String imageKey = project.getBackgroundImagePath();
         String videoKey = project.getDemoVideoPath();
+        String imageProvider = project.getBackgroundImageProvider();
+        String imagePublicId = project.getBackgroundImagePublicId();
+        String videoProvider = project.getDemoVideoProvider();
+        String videoPublicId = project.getDemoVideoPublicId();
         repository.delete(project);
         afterCompletion(() -> {
-            deleteImageQuietly(imageKey);
-            deleteVideoQuietly(videoKey);
+            deleteImageQuietly("CLOUDINARY".equals(imageProvider) ? imagePublicId : imageKey);
+            deleteVideoQuietly("CLOUDINARY".equals(videoProvider) ? videoPublicId : videoKey);
         }, null);
     }
 
@@ -89,39 +93,42 @@ public class ProjectService {
     public ProjectMediaResponse uploadImage(Long id, MultipartFile file) {
         Project project = project(id);
         StoredProjectMedia fresh = storage.storeImage(file);
-        String oldKey = project.getBackgroundImagePath();
-        project.setBackgroundImagePath(fresh.key());
+        Project.StoredMedia oldMedia = new Project.StoredMedia(project.getBackgroundImagePath(), project.getBackgroundImageUrl(),
+                project.getBackgroundImagePublicId(), project.getBackgroundImageProvider());
+        project.setBackgroundImage(new Project.StoredMedia(fresh.key(), fresh.secureUrl(), fresh.publicId(), fresh.provider()));
         try {
             repository.saveAndFlush(project);
         } catch (RuntimeException e) {
-            project.setBackgroundImagePath(oldKey);
-            deleteImageQuietly(fresh.key());
+            project.setBackgroundImage(oldMedia);
+            runQuietly(() -> deleteImageQuietly(fresh));
             throw e;
         }
-        afterCompletion(() -> deleteImageQuietly(oldKey), () -> deleteImageQuietly(fresh.key()));
-        return new ProjectMediaResponse("/api/projects/" + id + "/image", fresh.contentType());
+        afterCompletion(() -> deleteImageQuietly("CLOUDINARY".equals(oldMedia.provider()) ? oldMedia.publicId() : oldMedia.path()),
+                () -> deleteImageQuietly(fresh));
+        return new ProjectMediaResponse("CLOUDINARY".equals(fresh.provider()) ? fresh.secureUrl() : "/api/projects/" + id + "/image", fresh.contentType());
     }
 
     @Transactional
     public void deleteImage(Long id) {
         Project project = project(id);
-        String oldKey = project.getBackgroundImagePath();
-        if (oldKey == null) return;
-        project.setBackgroundImagePath(null);
+        Project.StoredMedia oldMedia = new Project.StoredMedia(project.getBackgroundImagePath(), project.getBackgroundImageUrl(),
+                project.getBackgroundImagePublicId(), project.getBackgroundImageProvider());
+        if (oldMedia.path() == null && oldMedia.url() == null) return;
+        project.setBackgroundImage(new Project.StoredMedia(null, null, null, null));
         try {
             repository.saveAndFlush(project);
         } catch (RuntimeException e) {
-            project.setBackgroundImagePath(oldKey);
+            project.setBackgroundImage(oldMedia);
             throw e;
         }
-        afterCompletion(() -> deleteImageQuietly(oldKey), null);
+        afterCompletion(() -> deleteImageQuietly("CLOUDINARY".equals(oldMedia.provider()) ? oldMedia.publicId() : oldMedia.path()), null);
     }
 
     @Transactional(readOnly = true)
     public MediaContent image(Long id) {
         Project project = project(id);
         String key = project.getBackgroundImagePath();
-        if (key == null) throw new ProjectMediaNotFoundException();
+        if (key == null || "CLOUDINARY".equals(project.getBackgroundImageProvider())) throw new ProjectMediaNotFoundException();
         try {
             return new MediaContent(storage.readImage(key), imageContentType(key));
         } catch (FileNotFoundException | NoSuchFileException e) {
@@ -135,39 +142,42 @@ public class ProjectService {
     public ProjectMediaResponse uploadVideo(Long id, MultipartFile file) {
         Project project = project(id);
         StoredProjectMedia fresh = storage.storeVideo(file);
-        String oldKey = project.getDemoVideoPath();
-        project.setDemoVideoPath(fresh.key());
+        Project.StoredMedia oldMedia = new Project.StoredMedia(project.getDemoVideoPath(), project.getDemoVideoUrl(),
+                project.getDemoVideoPublicId(), project.getDemoVideoProvider());
+        project.setDemoVideo(new Project.StoredMedia(fresh.key(), fresh.secureUrl(), fresh.publicId(), fresh.provider()));
         try {
             repository.saveAndFlush(project);
         } catch (RuntimeException e) {
-            project.setDemoVideoPath(oldKey);
-            deleteVideoQuietly(fresh.key());
+            project.setDemoVideo(oldMedia);
+            runQuietly(() -> deleteVideoQuietly(fresh));
             throw e;
         }
-        afterCompletion(() -> deleteVideoQuietly(oldKey), () -> deleteVideoQuietly(fresh.key()));
-        return new ProjectMediaResponse("/api/projects/" + id + "/video", fresh.contentType());
+        afterCompletion(() -> deleteVideoQuietly("CLOUDINARY".equals(oldMedia.provider()) ? oldMedia.publicId() : oldMedia.path()),
+                () -> deleteVideoQuietly(fresh));
+        return new ProjectMediaResponse("CLOUDINARY".equals(fresh.provider()) ? fresh.secureUrl() : "/api/projects/" + id + "/video", fresh.contentType());
     }
 
     @Transactional
     public void deleteVideo(Long id) {
         Project project = project(id);
-        String oldKey = project.getDemoVideoPath();
-        if (oldKey == null) return;
-        project.setDemoVideoPath(null);
+        Project.StoredMedia oldMedia = new Project.StoredMedia(project.getDemoVideoPath(), project.getDemoVideoUrl(),
+                project.getDemoVideoPublicId(), project.getDemoVideoProvider());
+        if (oldMedia.path() == null && oldMedia.url() == null) return;
+        project.setDemoVideo(new Project.StoredMedia(null, null, null, null));
         try {
             repository.saveAndFlush(project);
         } catch (RuntimeException e) {
-            project.setDemoVideoPath(oldKey);
+            project.setDemoVideo(oldMedia);
             throw e;
         }
-        afterCompletion(() -> deleteVideoQuietly(oldKey), null);
+        afterCompletion(() -> deleteVideoQuietly("CLOUDINARY".equals(oldMedia.provider()) ? oldMedia.publicId() : oldMedia.path()), null);
     }
 
     @Transactional(readOnly = true)
     public MediaContent video(Long id) {
         Project project = project(id);
         String key = project.getDemoVideoPath();
-        if (key == null) throw new ProjectMediaNotFoundException();
+        if (key == null || "CLOUDINARY".equals(project.getDemoVideoProvider())) throw new ProjectMediaNotFoundException();
         try {
             return new MediaContent(storage.readVideo(key), videoContentType(key));
         } catch (FileNotFoundException | NoSuchFileException e) {
@@ -212,7 +222,7 @@ public class ProjectService {
         try {
             operation.run();
         } catch (RuntimeException e) {
-            LOGGER.warn("Project media cleanup failed after a database operation");
+            LOGGER.warn("Project media cleanup failed after a database operation: exceptionType={}", e.getClass().getName());
         }
     }
 
@@ -222,6 +232,15 @@ public class ProjectService {
 
     private void deleteVideoQuietly(String key) {
         if (key != null) storage.deleteVideo(key);
+    }
+
+    private void deleteImageQuietly(StoredProjectMedia media) {
+        if (media.provider() != null && media.provider().equals("CLOUDINARY")) storage.deleteImage(media.publicId());
+        else storage.deleteImage(media.key());
+    }
+    private void deleteVideoQuietly(StoredProjectMedia media) {
+        if (media.provider() != null && media.provider().equals("CLOUDINARY")) storage.deleteVideo(media.publicId());
+        else storage.deleteVideo(media.key());
     }
 
     public record MediaContent(Resource resource, String contentType) {

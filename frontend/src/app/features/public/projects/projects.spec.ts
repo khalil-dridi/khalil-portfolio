@@ -132,6 +132,10 @@ describe('Projects', () => {
     expect(dialog.open).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('PROJECT DEMO');
     expect(fixture.nativeElement.querySelector('video')?.getAttribute('src')).toBe('/api/projects/7/video');
+    expect(fixture.nativeElement.querySelector('video')?.getAttribute('preload')).toBe('metadata');
+    fixture.nativeElement.querySelector('video')?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('This demo video could not be loaded');
     fixture.nativeElement.querySelector('.modal-close').click();
     fixture.detectChanges();
 

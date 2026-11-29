@@ -7,6 +7,8 @@ import com.khalildridi.project.exception.ProjectMediaStorageException;
 import com.khalildridi.project.exception.ProjectMediaTooLargeException;
 import com.khalildridi.project.exception.ProjectNotFoundException;
 import com.khalildridi.project.exception.UnsupportedProjectMediaFormatException;
+import com.khalildridi.project.exception.CloudinaryProjectMediaNotConfiguredException;
+import com.khalildridi.project.exception.CloudinaryProjectMediaStorageException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,12 +43,22 @@ public class ProjectExceptionHandler {
 
     @ExceptionHandler(UnsupportedProjectMediaFormatException.class)
     public ResponseEntity<ApiErrorResponse> unsupportedMedia(HttpServletRequest request) {
-        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported project media format", request);
+        return error(HttpStatus.BAD_REQUEST, "Unsupported project media format", request);
     }
 
     @ExceptionHandler(ProjectMediaStorageException.class)
     public ResponseEntity<ApiErrorResponse> storageFailure(HttpServletRequest request) {
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "Project media storage failed", request);
+    }
+
+    @ExceptionHandler(CloudinaryProjectMediaNotConfiguredException.class)
+    public ResponseEntity<ApiErrorResponse> cloudinaryUnavailable(HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "Project media storage is unavailable", request);
+    }
+
+    @ExceptionHandler(CloudinaryProjectMediaStorageException.class)
+    public ResponseEntity<ApiErrorResponse> cloudinaryFailure(HttpServletRequest request) {
+        return error(HttpStatus.BAD_GATEWAY, "Project media provider failed", request);
     }
 
     private ResponseEntity<ApiErrorResponse> error(HttpStatus status, String message, HttpServletRequest request) {

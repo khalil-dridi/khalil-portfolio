@@ -56,12 +56,12 @@ describe('ProjectService', () => {
     expect(image.request.body instanceof FormData).toBeTrue();
     expect((image.request.body as FormData).get('file')).toBe(file);
     expect(image.request.headers.has('Content-Type')).toBeFalse();
-    image.flush({});
+    image.flush({ mediaUrl: 'https://res.cloudinary.com/demo/image/upload/project.png', contentType: 'image/png' });
     service.uploadAdminVideo(7, file).subscribe();
     const video = http.expectOne({ method: 'POST', url: '/api/admin/projects/7/video' });
     expect(video.request.body instanceof FormData).toBeTrue();
     expect(video.request.headers.has('Content-Type')).toBeFalse();
-    video.flush({});
+    video.flush({ mediaUrl: 'https://res.cloudinary.com/demo/video/upload/project.mp4', contentType: 'video/mp4' });
   });
 
   it('deletes image and video through their media endpoints', () => {
