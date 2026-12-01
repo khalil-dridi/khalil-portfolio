@@ -34,4 +34,19 @@ class ResumePdfValidatorTest {
         assertThatThrownBy(() -> validator.validate(new MockMultipartFile("file", "cv.pdf", "application/pdf", bytes)))
                 .isInstanceOf(ResumeTooLargeException.class);
     }
+
+    @Test void validatedResumeUsesContentEqualityDefensiveCopiesAndSafeSummary() {
+        byte[] source = PDF.clone();
+        var first = new ResumePdfValidator.ValidatedResume(source, "cv.pdf");
+        source[0] = 'X';
+        var second = new ResumePdfValidator.ValidatedResume(PDF.clone(), "cv.pdf");
+
+        assertThat(first).isEqualTo(second);
+        assertThat(first.hashCode()).isEqualTo(second.hashCode());
+        assertThat(first.toString()).contains("bytesLength=").doesNotContain("%PDF-");
+        byte[] exposed = first.bytes();
+        exposed[0] = 'X';
+        assertThat(first.bytes()).containsExactly(PDF);
+        assertThat(first).isNotEqualTo(new ResumePdfValidator.ValidatedResume(PDF.clone(), "other.pdf"));
+    }
 }

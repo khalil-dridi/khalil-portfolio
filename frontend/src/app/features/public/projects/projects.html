@@ -14,7 +14,7 @@
   } @else if (!projects().length) {
     <section class="state-card empty-state"><span class="state-mark" aria-hidden="true">✳</span><h2>Good things are in progress</h2><p>There are no published projects yet. Check back soon.</p></section>
   } @else {
-    <section class="project-carousel" aria-label="Project carousel" aria-roledescription="carousel" tabindex="0" (keydown)="keydown($event)" (pointerdown)="pointerDown($event)" (pointerup)="pointerUp($event)" (pointercancel)="pointerCancel()">
+    <section class="project-carousel" aria-label="Project carousel" aria-roledescription="carousel" (pointerdown)="pointerDown($event)" (pointerup)="pointerUp($event)" (pointercancel)="pointerCancel()">
       <div class="carousel-viewport">
         @for (project of projects(); track project.id; let index = $index) {
           <article class="project-card" [class.is-active]="position(index) === 'active'" [class.is-previous]="position(index) === 'previous'" [class.is-next]="position(index) === 'next'" [class.is-hidden]="position(index) === 'hidden'" [attr.aria-hidden]="position(index) === 'hidden'" [attr.aria-roledescription]="'slide'" [attr.aria-label]="'Project ' + (index + 1) + ' of ' + projects().length + ': ' + project.title">
@@ -32,10 +32,10 @@
         }
       </div>
       @if (projects().length > 1) {
-        <button class="carousel-arrow previous-arrow" type="button" aria-label="Previous project" (click)="previous()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <button class="carousel-arrow next-arrow" type="button" aria-label="Next project" (click)="next()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button class="carousel-arrow previous-arrow" type="button" aria-label="Previous project" (click)="previous()" (keydown)="keydown($event)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="carousel-arrow next-arrow" type="button" aria-label="Next project" (click)="next()" (keydown)="keydown($event)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         <nav class="carousel-pagination" aria-label="Choose project">
-          @for (project of projects(); track project.id; let index = $index) { <button type="button" [class.active]="activeIndex() === index" [attr.aria-label]="'Show project ' + (index + 1) + ': ' + project.title" [attr.aria-current]="activeIndex() === index ? 'true' : null" (click)="goTo(index)"><span></span></button> }
+          @for (project of projects(); track project.id; let index = $index) { <button type="button" [class.active]="activeIndex() === index" [attr.aria-label]="'Show project ' + (index + 1) + ': ' + project.title" [attr.aria-current]="activeIndex() === index ? 'true' : null" (click)="goTo(index)" (keydown)="keydown($event)"><span></span></button> }
         </nav>
       } @else {
         <p class="carousel-single-count" aria-live="polite">1 / 1</p>

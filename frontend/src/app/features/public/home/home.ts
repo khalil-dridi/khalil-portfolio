@@ -8,6 +8,8 @@ import { profileErrorMessage } from '../../profile/data-access/profile-error';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
 
+const RESUME_ORIGIN = 'https://res.cloudinary.com';
+
 @Component({
   selector: 'app-home',
   imports: [ProfileImage],
@@ -72,14 +74,27 @@ export class Home {
   }
 
   trustedResumeUrl(url: string | null): SafeResourceUrl | null {
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+    const validated = this.validatedResumeUrl(url);
+    return validated ? this.sanitizer.bypassSecurityTrustResourceUrl(validated) : null;
+  }
+
+  validatedResumeUrl(url: string | null): string | null {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.origin !== RESUME_ORIGIN || parsed.username || parsed.password) return null;
+      return parsed.href;
+    } catch {
+      return null;
+    }
   }
 
   resumeViewerUrl(url: string | null): string | null {
-    if (!url) return null;
-    const hashIndex = url.indexOf('#');
-    const base = hashIndex < 0 ? url : url.slice(0, hashIndex);
-    const fragment = hashIndex < 0 ? '' : url.slice(hashIndex + 1);
+    const validated = this.validatedResumeUrl(url);
+    if (!validated) return null;
+    const hashIndex = validated.indexOf('#');
+    const base = hashIndex < 0 ? validated : validated.slice(0, hashIndex);
+    const fragment = hashIndex < 0 ? '' : validated.slice(hashIndex + 1);
     const params = new URLSearchParams(fragment);
     params.set('navpanes', '0');
     params.set('pagemode', 'none');

@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, computed, input, output, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, ViewChild, computed, input, output, signal } from '@angular/core';
 import { TECHNOLOGY_CATEGORIES, TECHNOLOGY_ICONS, TechnologyIcon, findTechnologyIcon } from './technology-icons';
 
 @Component({
@@ -6,7 +6,7 @@ import { TECHNOLOGY_CATEGORIES, TECHNOLOGY_ICONS, TechnologyIcon, findTechnology
   imports: [],
   templateUrl: './technology-icon-picker.html',
 })
-export class TechnologyIconPicker {
+export class TechnologyIconPicker implements AfterViewInit {
   @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('dialog') private dialog?: ElementRef<HTMLElement>;
 

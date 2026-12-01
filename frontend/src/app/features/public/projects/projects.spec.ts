@@ -58,7 +58,7 @@ describe('Projects', () => {
     fixture.nativeElement.querySelector('.next-arrow').click();
     expect(fixture.componentInstance.activeIndex()).toBe(1);
 
-    fixture.nativeElement.querySelector('.project-carousel').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.nativeElement.querySelector('.next-arrow').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(fixture.componentInstance.activeIndex()).toBe(2);
     fixture.nativeElement.querySelectorAll('.carousel-pagination button')[0].click();
     expect(fixture.componentInstance.activeIndex()).toBe(0);

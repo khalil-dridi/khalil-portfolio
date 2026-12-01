@@ -54,5 +54,19 @@ public class ResumePdfValidator {
     public record ValidatedResume(byte[] bytes, String filename) {
         public ValidatedResume { bytes = bytes.clone(); }
         @Override public byte[] bytes() { return bytes.clone(); }
+
+        @Override public boolean equals(Object other) {
+            return this == other || other instanceof ValidatedResume resume
+                    && java.util.Arrays.equals(bytes, resume.bytes)
+                    && java.util.Objects.equals(filename, resume.filename);
+        }
+
+        @Override public int hashCode() {
+            return 31 * java.util.Arrays.hashCode(bytes) + java.util.Objects.hashCode(filename);
+        }
+
+        @Override public String toString() {
+            return "ValidatedResume[bytesLength=" + bytes.length + ", filename=" + filename + "]";
+        }
     }
 }

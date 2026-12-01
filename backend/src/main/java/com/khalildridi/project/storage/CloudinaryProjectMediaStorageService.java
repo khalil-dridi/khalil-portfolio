@@ -15,6 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -49,7 +52,7 @@ public class CloudinaryProjectMediaStorageService implements ProjectMediaStorage
         Path temp = null;
         try {
             Resource resource = image ? legacy.readImage(staged.key()) : legacy.readVideo(staged.key());
-            temp = Files.createTempFile("project-cloudinary-", image ? ".image" : ".video");
+            temp = createPrivateTempFile(image ? ".image" : ".video");
             try (var input = resource.getInputStream()) { Files.copy(input, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
             String resourceType = image ? "image" : "video";
             String publicId = "project-" + UUID.randomUUID();
@@ -74,7 +77,38 @@ public class CloudinaryProjectMediaStorageService implements ProjectMediaStorage
             } catch (RuntimeException e) {
                 LOG.warn("Unable to remove validated staging media: exceptionType={}", e.getClass().getName());
             }
-            if (temp != null) try { Files.deleteIfExists(temp); } catch (IOException e) { LOG.warn("Unable to remove temporary project media file"); }
+            if (temp != null) {
+                try {
+                    Path privateDirectory = temp.getParent();
+                    Files.deleteIfExists(temp);
+                    Files.deleteIfExists(privateDirectory);
+                } catch (IOException e) {
+                    LOG.warn("Unable to remove temporary project media file");
+                }
+            }
+        }
+    }
+
+    /** Creates an upload copy inside a private directory so other local users cannot read or replace it. */
+    Path createPrivateTempFile(String suffix) throws IOException {
+        Path directory = Files.createTempDirectory("project-cloudinary-");
+        try {
+            try {
+                Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
+            } catch (UnsupportedOperationException ignored) {
+                // The platform's secure temporary-directory ACL protects the directory on non-POSIX systems.
+            }
+            Path file;
+            try {
+                file = Files.createTempFile(directory, "upload-", suffix,
+                        PosixFilePermissions.asFileAttribute(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)));
+            } catch (UnsupportedOperationException ignored) {
+                file = Files.createTempFile(directory, "upload-", suffix);
+            }
+            return file;
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(directory);
+            throw e;
         }
     }
 
