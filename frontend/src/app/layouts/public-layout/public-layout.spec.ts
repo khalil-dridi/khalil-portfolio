@@ -24,6 +24,13 @@ describe('PublicLayout', () => {
     expect(component).toBeTruthy();
   });
 
+  it('labels the existing career route Skills in public navigation', () => {
+    const link = fixture.nativeElement.querySelector('.app-nav-link[href="/career"]') as HTMLAnchorElement;
+    expect(link).toBeTruthy();
+    expect(link.textContent).toContain('Skills');
+    expect(link.textContent).not.toContain('Career');
+  });
+
   it('closes the navigation menu after a route selection', () => {
     component.menuOpen = true;
     component.closeMenu();
