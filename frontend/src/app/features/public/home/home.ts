@@ -9,6 +9,7 @@ import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
 
 const RESUME_ORIGIN = 'https://res.cloudinary.com';
+const RESUME_PATH = /^\/([^/]+)\/raw\/upload\/(?:v\d+\/)?khalil-portfolio\/profile\/cv\/cv-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.pdf$/i;
 
 @Component({
   selector: 'app-home',
@@ -73,24 +74,31 @@ export class Home {
     if (this.resumePreviewOpen()) this.closeResumePreview();
   }
 
-  trustedResumeUrl(url: string | null): SafeResourceUrl | null {
-    const validated = this.validatedResumeUrl(url);
-    return validated ? this.sanitizer.bypassSecurityTrustResourceUrl(validated) : null;
+  /**
+   * Angular needs a trusted resource URL for iframe[src]. Trust is granted only after checking
+   * the configured Cloudinary account and the exact raw PDF delivery path used by resume uploads.
+   * The iframe navigates directly to Cloudinary, so the browser PDF viewer does not require CORS.
+   */
+  trustedResumeUrl(url: string | null, cloudName: string | null | undefined): SafeResourceUrl | null {
+    const viewerUrl = this.resumeViewerUrl(url, cloudName);
+    return viewerUrl ? this.sanitizer.bypassSecurityTrustResourceUrl(viewerUrl) : null;
   }
 
-  validatedResumeUrl(url: string | null): string | null {
-    if (!url) return null;
+  validatedResumeUrl(url: string | null, cloudName: string | null | undefined): string | null {
+    if (!url || !cloudName || !/^[a-z\d_-]+$/i.test(cloudName)) return null;
     try {
       const parsed = new URL(url);
-      if (parsed.origin !== RESUME_ORIGIN || parsed.username || parsed.password) return null;
+      const path = RESUME_PATH.exec(parsed.pathname);
+      if (parsed.origin !== RESUME_ORIGIN || parsed.username || parsed.password || parsed.search || parsed.hash
+        || !path || path[1] !== cloudName) return null;
       return parsed.href;
     } catch {
       return null;
     }
   }
 
-  resumeViewerUrl(url: string | null): string | null {
-    const validated = this.validatedResumeUrl(url);
+  resumeViewerUrl(url: string | null, cloudName: string | null | undefined): string | null {
+    const validated = this.validatedResumeUrl(url, cloudName);
     if (!validated) return null;
     const hashIndex = validated.indexOf('#');
     const base = hashIndex < 0 ? validated : validated.slice(0, hashIndex);

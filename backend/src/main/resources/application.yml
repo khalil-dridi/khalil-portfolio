@@ -50,6 +50,7 @@ app:
     storage:
       image-dir: ${PROJECT_IMAGE_STORAGE_DIR:./var/project-media/images}
       video-dir: ${PROJECT_VIDEO_STORAGE_DIR:./var/project-media/videos}
+      staging-dir: ${PROJECT_MEDIA_STAGING_DIR:${user.home}/.khalil-portfolio/project-media-staging}
     media:
       image-max-size: ${PROJECT_IMAGE_MAX_SIZE:5242880}
       video-max-size: ${PROJECT_VIDEO_MAX_SIZE:104857600}

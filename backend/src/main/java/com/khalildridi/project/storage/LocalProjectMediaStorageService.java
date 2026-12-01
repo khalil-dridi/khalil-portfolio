@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.channels.FileChannel;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
@@ -62,19 +63,29 @@ public class LocalProjectMediaStorageService implements ProjectMediaStorageServi
 
     @Override
     public StoredProjectMedia storeImage(MultipartFile file) {
-        return store(file, true);
+        return store(file, true, imageRoot, false);
     }
 
     @Override
     public StoredProjectMedia storeVideo(MultipartFile file) {
-        return store(file, false);
+        return store(file, false, videoRoot, false);
     }
 
-    private StoredProjectMedia store(MultipartFile file, boolean image) {
+    /** Validates and writes a Cloudinary-bound image only inside the caller's private staging directory. */
+    public StoredProjectMedia storeImageForCloudinary(MultipartFile file, Path privateStagingDirectory) {
+        return store(file, true, privateStagingDirectory, true);
+    }
+
+    /** Validates and writes a Cloudinary-bound video only inside the caller's private staging directory. */
+    public StoredProjectMedia storeVideoForCloudinary(MultipartFile file, Path privateStagingDirectory) {
+        return store(file, false, privateStagingDirectory, true);
+    }
+
+    private StoredProjectMedia store(MultipartFile file, boolean image, Path configuredRoot, boolean privateStaging) {
         if (file == null || file.isEmpty()) {
             throw new InvalidProjectMediaException("Project media file is empty");
         }
-        Path root = image ? imageRoot : videoRoot;
+        Path root = configuredRoot.toAbsolutePath().normalize();
         long maxSize = image ? maxImageSize : maxVideoSize;
         if (file.getSize() > maxSize) {
             throw new ProjectMediaTooLargeException();
@@ -82,8 +93,12 @@ public class LocalProjectMediaStorageService implements ProjectMediaStorageServi
 
         Path temporary = null;
         try {
-            Files.createDirectories(root);
-            temporary = Files.createTempFile(root, ".project-upload-", ".part");
+            if (privateStaging) verifyPrivateStagingDirectory(root);
+            else Files.createDirectories(root);
+            temporary = privateStaging
+                    ? Files.createTempFile(root, ".project-upload-", ".part",
+                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                    : Files.createTempFile(root, ".project-upload-", ".part");
             copyWithinLimit(file, temporary, maxSize);
             long actualSize = Files.size(temporary);
             String contentType = image ? detectImage(temporary, actualSize) : detectVideo(temporary, actualSize);
@@ -105,6 +120,14 @@ public class LocalProjectMediaStorageService implements ProjectMediaStorageServi
                     // A failed temporary-file cleanup must not mask the primary failure.
                 }
             }
+        }
+    }
+
+    private void verifyPrivateStagingDirectory(Path root) throws IOException {
+        if (Files.isSymbolicLink(root) || !Files.isDirectory(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                || !Files.getPosixFilePermissions(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                        .equals(PosixFilePermissions.fromString("rwx------"))) {
+            throw new IOException("Cloudinary staging directory is not private");
         }
     }
 

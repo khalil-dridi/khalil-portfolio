@@ -25,7 +25,7 @@ describe('Home', () => {
     http.expectOne('/api/profile').flush({
       firstName: 'Ada', lastName: 'Lovelace', professionalTitle: 'Software engineer',
       biography: 'Builds thoughtful software.', email: 'ada@example.test', phone: null,
-      location: 'London', profileImageUrl: '/api/profile/image', resumeUrl: 'https://res.cloudinary.com/demo/raw/upload/cv.pdf',
+      location: 'London', profileImageUrl: '/api/profile/image', resumeUrl: 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf', cloudinaryCloudName: 'demo',
       githubUrl: 'https://github.com/ada', linkedinUrl: 'https://linkedin.com/in/ada', availability: true,
     });
     fixture.detectChanges();
@@ -42,9 +42,9 @@ describe('Home', () => {
     const preview = fixture.nativeElement.querySelector('[role="dialog"]');
     expect(preview).not.toBeNull();
     expect(preview.querySelector('iframe[title="Aperçu du CV"]')?.getAttribute('src'))
-      .toBe('https://res.cloudinary.com/demo/raw/upload/cv.pdf#navpanes=0&pagemode=none&view=FitH');
+      .toBe('https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf#navpanes=0&pagemode=none&view=FitH');
     expect(preview.querySelector('a.resume-download-link')?.getAttribute('href'))
-      .toBe('https://res.cloudinary.com/demo/raw/upload/cv.pdf');
+      .toBe('https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf');
     expect(preview.querySelector('a.resume-download-link')?.textContent).toContain('Télécharger le CV');
     fixture.nativeElement.querySelector('button.resume-close').click();
     fixture.detectChanges();
@@ -61,29 +61,37 @@ describe('Home', () => {
       linkedinUrl: null, availability: false,
     });
     const home = fixture.componentInstance;
-    const accepted = 'https://res.cloudinary.com/demo/raw/upload/cv.pdf';
-    expect(home.validatedResumeUrl(accepted)).toBe(accepted);
-    expect(home.trustedResumeUrl(accepted)).not.toBeNull();
-    expect(home.resumeViewerUrl(accepted)).toContain('#navpanes=0');
+    const accepted = 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf';
+    expect(home.validatedResumeUrl(accepted, 'demo')).toBe(accepted);
+    expect(home.trustedResumeUrl(accepted, 'demo')).not.toBeNull();
+    expect(home.resumeViewerUrl(accepted, 'demo')).toContain('#navpanes=0');
 
     for (const invalid of [
-      'http://res.cloudinary.com/demo/cv.pdf',
-      'https://example.test/cv.pdf',
-      'https://res.cloudinary.com.attacker.test/cv.pdf',
+      'http://res.cloudinary.com/demo/raw/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      'https://example.test/demo/raw/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      'https://res.cloudinary.com.attacker.test/demo/raw/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
       'javascript:alert(1)',
       'data:application/pdf;base64,AAAA',
-      'https://user:pass@res.cloudinary.com/demo/cv.pdf',
+      'https://user:pass@res.cloudinary.com/demo/raw/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      'https://res.cloudinary.com/demo/raw/upload/other-folder/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      'https://res.cloudinary.com/other/raw/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      'https://res.cloudinary.com/demo/image/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      'https://res.cloudinary.com/demo/raw/upload/khalil-portfolio/profile/cv/readme.txt',
+      'https://res.cloudinary.com/demo/raw/upload/khalil-portfolio/profile/cv/cv-not-a-uuid.pdf',
+      'not a valid URL',
     ]) {
-      expect(home.validatedResumeUrl(invalid)).toBeNull();
-      expect(home.trustedResumeUrl(invalid)).toBeNull();
-      expect(home.resumeViewerUrl(invalid)).toBeNull();
+      expect(home.validatedResumeUrl(invalid, 'demo')).toBeNull();
+      expect(home.trustedResumeUrl(invalid, 'demo')).toBeNull();
+      expect(home.resumeViewerUrl(invalid, 'demo')).toBeNull();
     }
+    expect(home.validatedResumeUrl(null, 'demo')).toBeNull();
+    expect(home.validatedResumeUrl(accepted, null)).toBeNull();
   });
 
   it('does not expose the preview action or download link for an untrusted resume URL', () => {
     http.expectOne('/api/profile').flush({
       firstName: 'Ada', lastName: null, professionalTitle: null, biography: null, email: null,
-      phone: null, location: null, profileImageUrl: null, resumeUrl: 'javascript:alert(1)',
+      phone: null, location: null, profileImageUrl: null, resumeUrl: 'javascript:alert(1)', cloudinaryCloudName: 'demo',
       githubUrl: null, linkedinUrl: null, availability: false,
     });
     fixture.detectChanges();

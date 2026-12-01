@@ -38,6 +38,21 @@ class LocalProjectMediaStorageServiceTest {
     }
 
     @Test
+    void cloudinaryValidationStagesOnlyInPrivateDirectoryWithOwnerOnlyFilePermissions() throws Exception {
+        LocalProjectMediaStorageService storage = storage(4096, 4096);
+        Path privateDirectory = Files.createDirectory(temp.resolve("cloudinary-private"));
+        Files.setPosixFilePermissions(privateDirectory, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+
+        StoredProjectMedia result = storage.storeImageForCloudinary(
+                new MockMultipartFile("file", "profile.png", "image/png", png()), privateDirectory);
+
+        Path staged = privateDirectory.resolve(result.key());
+        assertTrue(Files.isRegularFile(staged));
+        assertEquals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(staged));
+        assertFalse(Files.exists(temp.resolve("images")));
+    }
+
+    @Test
     void acceptsWebpAndRejectsOversizedImage() {
         LocalProjectMediaStorageService storage = storage(32, 4096);
         byte[] webp = new byte[]{'R','I','F','F', 17,0,0,0, 'W','E','B','P',

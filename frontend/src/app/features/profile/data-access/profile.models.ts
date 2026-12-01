@@ -8,6 +8,7 @@ export interface PublicProfile {
   location: string | null;
   profileImageUrl: string | null;
   resumeUrl: string | null;
+  cloudinaryCloudName?: string | null;
   githubUrl: string | null;
   linkedinUrl: string | null;
   availability: boolean;

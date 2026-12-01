@@ -1,6 +1,7 @@
 package com.khalildridi.profile.mapper;
 
 import com.khalildridi.profile.entity.Profile;
+import com.khalildridi.config.CloudinaryProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.lang.reflect.Constructor;
@@ -19,5 +20,12 @@ class ProfileMapperTest {
         var admin=new ProfileMapper().toAdmin(p); var pub=new ProfileMapper().toPublic(p);
         assertThat(admin.profileImageUrl()).isEqualTo("/api/profile/image"); assertThat(pub.profileImageUrl()).isEqualTo("/api/profile/image");
         assertThat(pub.firstName()).isNull(); assertThat(pub.availability()).isFalse(); assertThat(admin.id()).isEqualTo(1L);
+    }
+
+    @Test void exposesOnlyTheConfiguredPublicCloudNameForResumeUrlValidation() throws Exception {
+        CloudinaryProperties properties = new CloudinaryProperties();
+        properties.setCloudName("portfolio-cloud");
+        var dto = new ProfileMapper(properties).toPublic(profile());
+        assertThat(dto.cloudinaryCloudName()).isEqualTo("portfolio-cloud");
     }
 }
