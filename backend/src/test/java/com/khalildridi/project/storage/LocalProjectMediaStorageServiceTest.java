@@ -53,6 +53,58 @@ class LocalProjectMediaStorageServiceTest {
     }
 
     @Test
+    void cloudinaryVideoValidationStagesWebmInsidePrivateDirectory() throws Exception {
+        LocalProjectMediaStorageService storage = storage(4096, 4096);
+        Path privateDirectory = privateDirectory("cloudinary-video-private");
+        byte[] webm = new byte[]{0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 0x42, (byte) 0x82, (byte) 0x84, 'w', 'e', 'b', 'm'};
+
+        StoredProjectMedia result = storage.storeVideoForCloudinary(
+                new MockMultipartFile("file", "clip.webm", "video/webm", webm), privateDirectory);
+
+        assertEquals("video/webm", result.contentType());
+        assertArrayEquals(webm, Files.readAllBytes(privateDirectory.resolve(result.key())));
+        assertEquals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"),
+                Files.getPosixFilePermissions(privateDirectory.resolve(result.key())));
+        assertFalse(Files.exists(temp.resolve("videos")));
+    }
+
+    @Test
+    void cloudinaryStagingRejectsSymbolicLinkRoot() throws Exception {
+        LocalProjectMediaStorageService storage = storage(4096, 4096);
+        Path actual = privateDirectory("actual-private");
+        Path link = temp.resolve("private-link");
+        Files.createSymbolicLink(link, actual);
+
+        assertThrows(ProjectMediaStorageException.class, () -> storage.storeImageForCloudinary(
+                new MockMultipartFile("file", "valid.png", "image/png", png()), link));
+        assertTrue(Files.isDirectory(actual));
+    }
+
+    @Test
+    void cloudinaryStagingRejectsNonDirectoryRoot() throws Exception {
+        LocalProjectMediaStorageService storage = storage(4096, 4096);
+        Path file = temp.resolve("not-a-private-directory");
+        Files.writeString(file, "not a directory");
+
+        assertThrows(ProjectMediaStorageException.class, () -> storage.storeImageForCloudinary(
+                new MockMultipartFile("file", "valid.png", "image/png", png()), file));
+    }
+
+    @Test
+    void cloudinaryStagingRejectsDirectoryWithGroupOrOtherAccess() throws Exception {
+        LocalProjectMediaStorageService storage = storage(4096, 4096);
+        Path privateDirectory = privateDirectory("insecure-private");
+        Files.setPosixFilePermissions(privateDirectory,
+                java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-x---"));
+
+        assertThrows(ProjectMediaStorageException.class, () -> storage.storeImageForCloudinary(
+                new MockMultipartFile("file", "valid.png", "image/png", png()), privateDirectory));
+        try (var stagedFiles = Files.list(privateDirectory)) {
+            assertTrue(stagedFiles.findAny().isEmpty());
+        }
+    }
+
+    @Test
     void acceptsWebpAndRejectsOversizedImage() {
         LocalProjectMediaStorageService storage = storage(32, 4096);
         byte[] webp = new byte[]{'R','I','F','F', 17,0,0,0, 'W','E','B','P',
@@ -158,6 +210,12 @@ class LocalProjectMediaStorageServiceTest {
 
     private LocalProjectMediaStorageService storage(long imageMax, long videoMax) {
         return new LocalProjectMediaStorageService(temp.resolve("images"), temp.resolve("videos"), imageMax, videoMax);
+    }
+
+    private Path privateDirectory(String name) throws Exception {
+        Path directory = Files.createDirectory(temp.resolve(name));
+        Files.setPosixFilePermissions(directory, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        return directory;
     }
 
     private byte[] png() throws Exception {

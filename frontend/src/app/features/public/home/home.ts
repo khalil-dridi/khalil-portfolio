@@ -100,14 +100,11 @@ export class Home {
   resumeViewerUrl(url: string | null, cloudName: string | null | undefined): string | null {
     const validated = this.validatedResumeUrl(url, cloudName);
     if (!validated) return null;
-    const hashIndex = validated.indexOf('#');
-    const base = hashIndex < 0 ? validated : validated.slice(0, hashIndex);
-    const fragment = hashIndex < 0 ? '' : validated.slice(hashIndex + 1);
-    const params = new URLSearchParams(fragment);
+    const params = new URLSearchParams();
     params.set('navpanes', '0');
     params.set('pagemode', 'none');
     params.set('view', 'FitH');
-    return `${base}#${params.toString()}`;
+    return `${validated}#${params.toString()}`;
   }
 
   onPortraitPointerMove(event: PointerEvent): void {

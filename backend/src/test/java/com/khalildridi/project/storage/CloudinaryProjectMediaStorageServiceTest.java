@@ -1,5 +1,8 @@
 package com.khalildridi.project.storage;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.khalildridi.config.CloudinaryProperties;
@@ -8,9 +11,12 @@ import com.khalildridi.project.exception.CloudinaryProjectMediaStorageException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mock.web.MockMultipartFile;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
@@ -23,6 +29,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.*;
@@ -84,6 +91,128 @@ class CloudinaryProjectMediaStorageServiceTest {
                 () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
         verify(local).storeImageForCloudinary(any(), any());
         assertTemporaryUploadRemoved(uploadedFile);
+    }
+
+    @Test void providerDiagnosticsRedactCredentialsAndControlCharacters() throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> stage(call.getArgument(1), "local-key.jpg", 1));
+        properties.setApiKey("cloudinary-api-key-123");
+        properties.setApiSecret("cloudinary-api-secret-456");
+        String providerMessage = "cloudinary://user:cloudinary-api-secret-456@host/path "
+                + "api_key=cloudinary-api-key-123 Bearer abc123\nunsafe";
+        when(uploader.upload(any(), anyMap())).thenThrow(new IOException(providerMessage, new IOException()));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(CloudinaryProjectMediaStorageService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThrows(CloudinaryProjectMediaStorageException.class,
+                    () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+
+        String diagnostic = appender.list.stream().map(ILoggingEvent::getFormattedMessage)
+                .filter(message -> message.contains("Project media Cloudinary upload failed"))
+                .findFirst().orElseThrow();
+        assertThat(diagnostic).contains("cloudinary://[REDACTED]", "api_key=[REDACTED]", "Bearer [REDACTED]", "No provider message");
+        assertThat(diagnostic).doesNotContain("user:cloudinary-api-secret-456", "api_key=cloudinary-api-key-123",
+                "Bearer abc123", "\nunsafe");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"secure_url", "public_id", "resource_type", "format"})
+    void incompleteCloudinaryResponseIsRejectedAndPrivateStageIsCleaned(String missingField) throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> stage(call.getArgument(1), "local-key.jpg", 1));
+        Map<String, String> response = new java.util.HashMap<>(validImageResponse());
+        response.remove(missingField);
+        when(uploader.upload(any(), anyMap())).thenAnswer(call -> {
+            captureCreatedFile(call.getArgument(0));
+            return response;
+        });
+
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        verify(uploader).upload(any(), anyMap());
+        verifyPrivateSessionContainsNoUploadDirectories();
+    }
+
+    @Test void rejectsStagedFileWithPermissionsBeyondOwner() throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> {
+            StoredProjectMedia staged = stage(call.getArgument(1), "local-key.jpg", 1);
+            Files.setPosixFilePermissions(((Path) call.getArgument(1)).resolve(staged.key()),
+                    PosixFilePermissions.fromString("rw-r-----"));
+            return staged;
+        });
+
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        verifyNoInteractions(cloudinary);
+        verifyPrivateSessionContainsNoUploadDirectories();
+    }
+
+    @Test void rejectsSymlinkReturnedAsStagedUploadFile() throws Exception {
+        Path outside = Files.writeString(tempDirectory.resolve("outside-upload"), "private content");
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> {
+            Path directory = call.getArgument(1);
+            StoredProjectMedia staged = stage(directory, "local-key.jpg", 1);
+            Path stagedFile = directory.resolve(staged.key());
+            Files.delete(stagedFile);
+            Files.createSymbolicLink(stagedFile, outside);
+            return staged;
+        });
+
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        verifyNoInteractions(cloudinary);
+        verifyPrivateSessionContainsNoUploadDirectories();
+    }
+
+    @Test void rejectsDirectoryReturnedAsStagedUploadFile() throws Exception {
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> {
+            Path directory = call.getArgument(1);
+            Path staged = Files.createDirectory(directory.resolve("local-key.jpg"),
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            return new StoredProjectMedia(staged.getFileName().toString(), "image/jpeg");
+        });
+
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        verifyNoInteractions(cloudinary);
+        verifyPrivateSessionContainsNoUploadDirectories();
+    }
+
+    @Test void rejectsCloudinaryResponseWithUnexpectedResourceType() throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> stage(call.getArgument(1), "local-key.jpg", 1));
+        when(uploader.upload(any(), anyMap())).thenReturn(Map.of("secure_url", "https://res.cloudinary.com/demo/image/upload/x.jpg",
+                "public_id", "project-id", "resource_type", "video", "format", "jpg"));
+
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        verifyPrivateSessionContainsNoUploadDirectories();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"secure_url", "public_id", "resource_type", "format"})
+    void blankCloudinaryResponseMetadataIsRejectedAndPrivateStageIsCleaned(String blankField) throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> stage(call.getArgument(1), "local-key.jpg", 1));
+        Map<String, String> response = new java.util.HashMap<>(validImageResponse());
+        response.put(blankField, " ");
+        when(uploader.upload(any(), anyMap())).thenAnswer(call -> {
+            captureCreatedFile(call.getArgument(0));
+            return response;
+        });
+
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.storeImage(new MockMultipartFile("file", "x.jpg", "image/jpeg", new byte[]{1})));
+        verify(uploader).upload(any(), anyMap());
+        verifyPrivateSessionContainsNoUploadDirectories();
     }
 
     @Test void temporaryUploadFileUsesPrivatePermissions() throws Exception {
@@ -149,6 +278,24 @@ class CloudinaryProjectMediaStorageServiceTest {
         assertTemporaryUploadRemoved(uploadedFile);
     }
 
+    @Test void smallVideoUsesRegularCloudinaryUpload() throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(local.storeVideoForCloudinary(any(), any())).thenAnswer(call -> stageGenerated(call.getArgument(1), "local-key.mp4", 1));
+        AtomicReference<File> uploadedFile = new AtomicReference<>();
+        when(uploader.upload(any(File.class), anyMap())).thenAnswer(call -> {
+            uploadedFile.set(captureCreatedFile(call.getArgument(0)));
+            return Map.of("secure_url", "https://res.cloudinary.com/demo/video/upload/x.mp4",
+                    "public_id", "khalil-portfolio/projects/videos/project-uuid", "resource_type", "video", "format", "mp4");
+        });
+
+        StoredProjectMedia result = storage.storeVideo(new MockMultipartFile("file", "small.mp4", "video/mp4", new byte[]{1}));
+
+        assertEquals("video", result.resourceType());
+        verify(uploader).upload(any(File.class), anyMap());
+        verify(uploader, never()).uploadLarge(any(File.class), anyMap());
+        assertTemporaryUploadRemoved(uploadedFile);
+    }
+
     @Test void cleanupRemovesAllFilesFromUploadDirectoryAfterSuccessfulUpload() throws Exception {
         when(cloudinary.uploader()).thenReturn(uploader);
         when(local.storeImageForCloudinary(any(), any())).thenAnswer(call -> stage(call.getArgument(1), "local-key.jpg", 1));
@@ -178,6 +325,28 @@ class CloudinaryProjectMediaStorageServiceTest {
                 () -> new CloudinaryProjectMediaStorageService(cloudinary, properties, local, link));
     }
 
+    @Test void rejectsPubliclyWritableStagingParentWithoutStickyBit() throws Exception {
+        Path unsafeParent = Files.createDirectory(tempDirectory.resolve("unsafe-parent"));
+        Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwxrwxrwx"));
+        try {
+            assertThrows(IllegalStateException.class, () -> new CloudinaryProjectMediaStorageService(
+                    cloudinary, properties, local, unsafeParent.resolve("staging")));
+        } finally {
+            Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test void rejectsOtherWritableStagingParentEvenWhenGroupIsNotWritable() throws Exception {
+        Path unsafeParent = Files.createDirectory(tempDirectory.resolve("other-writable-parent"));
+        Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwxr-xrwx"));
+        try {
+            assertThrows(IllegalStateException.class, () -> new CloudinaryProjectMediaStorageService(
+                    cloudinary, properties, local, unsafeParent.resolve("staging")));
+        } finally {
+            Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
     @Test void startupRemovesAbandonedSessionFromADeadProcess() throws Exception {
         Path root = tempDirectory.resolve("restart-staging");
         Files.createDirectories(root);
@@ -194,6 +363,27 @@ class CloudinaryProjectMediaStorageServiceTest {
         }
     }
 
+    @Test void startupKeepsSessionForLiveProcessAndIgnoresMalformedEntries() throws Exception {
+        Path root = tempDirectory.resolve("live-process-staging");
+        Files.createDirectory(root);
+        Path active = Files.createDirectory(root.resolve("project-cloudinary-instance-" + ProcessHandle.current().pid() + "-active"));
+        Path malformed = Files.createDirectory(root.resolve("project-cloudinary-instance-not-a-pid"));
+        Path notDirectory = Files.createFile(root.resolve("project-cloudinary-instance-file"));
+        Path symlinkTarget = Files.createDirectory(tempDirectory.resolve("instance-target"));
+        Path symlink = Files.createSymbolicLink(root.resolve("project-cloudinary-instance-link"), symlinkTarget);
+
+        CloudinaryProjectMediaStorageService restarted =
+                new CloudinaryProjectMediaStorageService(cloudinary, properties, local, root);
+        try {
+            assertTrue(Files.isDirectory(active));
+            assertTrue(Files.isDirectory(malformed));
+            assertTrue(Files.isRegularFile(notDirectory));
+            assertTrue(Files.isSymbolicLink(symlink));
+        } finally {
+            restarted.cleanupInstanceDirectory();
+        }
+    }
+
     @Test void cloudinaryDeletionUsesStoredPublicIdAndResourceType() throws Exception {
         when(cloudinary.uploader()).thenReturn(uploader);
         when(uploader.destroy(eq("khalil-portfolio/projects/images/project-uuid"), anyMap()))
@@ -204,12 +394,45 @@ class CloudinaryProjectMediaStorageServiceTest {
         assertEquals("image", options.getValue().get("resource_type"));
     }
 
+    @Test void localMediaKeysContinueToUseLocalDeletion() {
+        storage.deleteImage("00000000-0000-0000-0000-000000000000.jpg");
+        storage.deleteVideo("00000000-0000-0000-0000-000000000000.mp4");
+        verify(local).deleteImage("00000000-0000-0000-0000-000000000000.jpg");
+        verify(local).deleteVideo("00000000-0000-0000-0000-000000000000.mp4");
+        verifyNoInteractions(cloudinary);
+    }
+
     @Test void cloudinaryDeletionFailureIsMappedAndNeverCallsRealNetwork() throws Exception {
         when(cloudinary.uploader()).thenReturn(uploader);
         when(uploader.destroy(eq("khalil-portfolio/projects/videos/project-uuid"), anyMap()))
                 .thenThrow(new java.io.IOException("network failure"));
         assertThrows(CloudinaryProjectMediaStorageException.class,
                 () -> storage.deleteVideo("khalil-portfolio/projects/videos/project-uuid"));
+    }
+
+    @Test void cloudinaryDeletionAcceptsAnAlreadyMissingAsset() throws Exception {
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(uploader.destroy(eq("project-id"), anyMap())).thenReturn(Map.of("result", "not found"));
+        assertDoesNotThrow(() -> storage.deleteImage("project-id"));
+    }
+
+    @Test void cloudinaryDeletionRequiresCredentialsAndConfirmedProviderResult() throws Exception {
+        properties.setApiSecret("");
+        assertThrows(CloudinaryProjectMediaNotConfiguredException.class,
+                () -> storage.deleteImage("project-id"));
+        verifyNoInteractions(cloudinary);
+
+        properties.setApiSecret("secret");
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(uploader.destroy(eq("project-id"), anyMap())).thenReturn(Map.of("result", "pending"));
+        assertThrows(CloudinaryProjectMediaStorageException.class,
+                () -> storage.deleteImage("project-id"));
+    }
+
+    @Test void cloudinaryDeletionIgnoresNullOrBlankIds() {
+        storage.deleteImage(null);
+        storage.deleteVideo("  ");
+        verifyNoInteractions(cloudinary);
     }
 
     private static CloudinaryProperties configuredProperties() {
@@ -238,6 +461,20 @@ class CloudinaryProjectMediaStorageServiceTest {
                 PosixFilePermissions.fromString("rw-------")));
         Files.write(staged, new byte[length]);
         return new StoredProjectMedia(key, "image/jpeg");
+    }
+
+    private static Map<String, String> validImageResponse() {
+        return Map.of("secure_url", "https://res.cloudinary.com/demo/image/upload/x.jpg",
+                "public_id", "khalil-portfolio/projects/images/project-uuid", "resource_type", "image", "format", "jpg");
+    }
+
+    private void verifyPrivateSessionContainsNoUploadDirectories() throws IOException {
+        try (var children = Files.newDirectoryStream(tempDirectory.resolve("staging"))) {
+            Path session = children.iterator().next();
+            try (var uploads = Files.newDirectoryStream(session)) {
+                assertFalse(uploads.iterator().hasNext(), "The per-upload staging directory must be removed");
+            }
+        }
     }
 
     private static StoredProjectMedia stageGenerated(Path directory, String key, long length) throws IOException {
