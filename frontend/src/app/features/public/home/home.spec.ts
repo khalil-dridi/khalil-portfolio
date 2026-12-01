@@ -1,7 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import * as pdfjs from 'pdfjs-dist';
 import { Home } from './home';
 
 describe('Home', () => {
@@ -14,8 +16,7 @@ describe('Home', () => {
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    const loader = Home.prototype as unknown as { loadResumeDocument: () => Promise<void> };
-    spyOn(loader, 'loadResumeDocument').and.resolveTo();
+    spyOn(pdfjs, 'getDocument').and.callFake(() => mockPdfTask() as never);
     fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
   });
@@ -190,6 +191,131 @@ describe('Home', () => {
     home.onPortraitPointerMove({ pointerType: 'mouse', currentTarget: target, clientX: 10, clientY: 10 } as unknown as PointerEvent);
     expect(target.style.getPropertyValue('--pointer-x')).toBe('');
   });
+
+  it('renders a resume page, ignores cancelled renders and reports render failures', async () => {
+    flushEmptyProfile();
+    const home = fixture.componentInstance;
+    const canvas = document.createElement('canvas');
+    const parent = document.createElement('div');
+    parent.style.width = '400px';
+    parent.append(canvas);
+    (home as unknown as { resumeCanvas: { nativeElement: HTMLCanvasElement } }).resumeCanvas = { nativeElement: canvas };
+    const cancelled = Object.assign(new Error('cancelled'), { name: 'RenderingCancelledException' });
+    const page = {
+      getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 100 * scale }),
+      render: jasmine.createSpy('render').and.returnValues(
+        { promise: Promise.reject(cancelled), cancel() {} },
+        { promise: Promise.reject(new Error('gpu')), cancel() {} },
+      ),
+    };
+    (home as unknown as { resumeDocument: unknown }).resumeDocument = {
+      getPage: jasmine.createSpy('getPage').and.resolveTo(page),
+    };
+    (home as unknown as { resumePageCount: { set(value: number): void } }).resumePageCount.set(2);
+
+    await home.showResumePage(0);
+    await home.showResumePage(1);
+    expect(home.resumeError()).toBe('');
+    await home.showResumePage(2);
+    expect(home.resumeError()).toContain('Impossible');
+    (home as unknown as { resumeCanvas?: unknown }).resumeCanvas = undefined;
+    await home.showResumePage(1);
+    expect(home.resumeError()).toContain('Impossible');
+  });
+
+  it('loads a trusted resume document and abandons stale preview requests', async () => {
+    const accepted = 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf';
+    http.expectOne('/api/profile').flush({
+      firstName: 'Ada', lastName: 'Lovelace', professionalTitle: null, biography: null, email: null,
+      phone: null, location: null, profileImageUrl: null, resumeUrl: accepted, cloudinaryCloudName: 'demo',
+      githubUrl: null, linkedinUrl: null, availability: false,
+    });
+    fixture.detectChanges();
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    (fixture.componentInstance as unknown as { resumeCanvas: { nativeElement: HTMLCanvasElement } }).resumeCanvas = { nativeElement: canvas };
+    const destroy = jasmine.createSpy('destroy').and.resolveTo();
+    const pdf = {
+      numPages: 1,
+      getPage: jasmine.createSpy('getPage').and.resolveTo({
+        getViewport: () => ({ width: 120, height: 80 }),
+        render: () => ({ promise: Promise.resolve(), cancel() {} }),
+      }),
+      destroy,
+    };
+    (pdfjs.getDocument as jasmine.Spy).and.returnValue({ promise: Promise.resolve(pdf), destroy });
+    fixture.componentInstance.openResumePreview();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.resumePageCount()).toBe(1);
+    expect(fixture.componentInstance.resumeLoading()).toBeFalse();
+
+    const stale = { promise: Promise.resolve({ ...pdf, destroy }), destroy };
+    (pdfjs.getDocument as jasmine.Spy).and.returnValue(stale);
+    fixture.componentInstance.openResumePreview();
+    fixture.componentInstance.closeResumePreview();
+    await fixture.whenStable();
+    expect(destroy).toHaveBeenCalled();
+    canvas.remove();
+  });
+
+  it('reports an invalid resume link and a failed PDF download', async () => {
+    flushEmptyProfile();
+    const home = fixture.componentInstance;
+    home.openResumePreview();
+    await fixture.whenStable();
+    expect(home.resumeError()).toContain('n’est pas valide');
+
+    home.profile.set({
+      firstName: 'Ada', lastName: null, professionalTitle: null, biography: null, email: null,
+      phone: null, location: null, profileImageUrl: null,
+      resumeUrl: 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      cloudinaryCloudName: 'demo', githubUrl: null, linkedinUrl: null, availability: false,
+    });
+    (pdfjs.getDocument as jasmine.Spy).and.returnValue({
+      promise: Promise.reject(new Error('network')),
+      destroy: () => Promise.resolve(),
+    });
+    home.openResumePreview();
+    await fixture.whenStable();
+    expect(home.resumeError()).toContain('n’a pas pu être chargé');
+  });
+
+  it('treats a missing window as reduced motion', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [Home],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: DOCUMENT, useValue: { body: document.body, defaultView: null, querySelector: () => null, baseURI: document.baseURI } },
+      ],
+    });
+    spyOn(pdfjs, 'getDocument').and.callFake(() => mockPdfTask() as never);
+    const isolated = TestBed.createComponent(Home);
+    TestBed.inject(HttpTestingController).expectOne('/api/profile').flush({
+      firstName: null, lastName: null, professionalTitle: null, biography: null, email: null,
+      phone: null, location: null, profileImageUrl: null, resumeUrl: null, githubUrl: null,
+      linkedinUrl: null, availability: false,
+    });
+    const target = document.createElement('div');
+    isolated.componentInstance.onPortraitPointerMove({
+      pointerType: 'mouse', currentTarget: target, clientX: 10, clientY: 10,
+    } as unknown as PointerEvent);
+    expect(target.style.getPropertyValue('--pointer-x')).toBe('');
+  });
+
+  function mockPdfTask() {
+    return {
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getViewport: () => ({ width: 100, height: 100 }),
+          render: () => ({ promise: Promise.resolve(), cancel() {} }),
+        }),
+        destroy: async () => undefined,
+      }),
+      destroy: async () => undefined,
+    };
+  }
 
   function flushEmptyProfile(): void {
     http.expectOne('/api/profile').flush({

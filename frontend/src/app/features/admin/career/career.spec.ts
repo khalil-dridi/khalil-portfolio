@@ -1,6 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { CareerService } from '../../career/data-access/career.service';
 import { AdminCareer } from './career';
 
@@ -173,4 +174,199 @@ describe('AdminCareer', () => {
     expect(api.deleteSkill).toHaveBeenCalledWith(8);
     expect(component.skills()).toEqual([]);
   });
+
+  it('clears notices and keeps the editor open while a save is in progress', () => {
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate');
+    component.successMessage.set('saved');
+    component.actionError.set('oops');
+    component.editorOpen.set(true);
+    component.selectTab('experience');
+    expect(component.successMessage()).toBe('');
+    expect(component.actionError()).toBe('');
+    expect(component.editorOpen()).toBeFalse();
+    expect(router.navigate).toHaveBeenCalled();
+
+    component.saving.set(true);
+    component.editorOpen.set(true);
+    component.selectTab('education');
+    expect(component.editorOpen()).toBeTrue();
+    component.closeEditor();
+    expect(component.editorOpen()).toBeTrue();
+  });
+
+  it('surfaces load failures for each career collection and retries the lists', () => {
+    api.getSkills.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    api.getExperiences.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    api.getEducation.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const component = fixture.componentInstance;
+    component.loadAll();
+    expect(component.loadError()).toContain('connection');
+    api.getSkills.and.returnValue(of([]));
+    api.getExperiences.and.returnValue(of([]));
+    api.getEducation.and.returnValue(of([]));
+    component.loadList();
+    expect(component.loadError()).toBe('');
+  });
+
+  it('edits items with missing optional fields and formats helper labels', () => {
+    const component = fixture.componentInstance;
+    component.openSkillEdit({ id: 4, name: null as unknown as string, category: null as unknown as string, level: null as unknown as string, icon: null as unknown as string, url: null as unknown as string });
+    expect(component.skillForm.getRawValue()).toEqual({ name: '', category: '', level: '', icon: '', url: '' });
+    component.openExperienceEdit({ id: 5, position: null as unknown as string, company: null as unknown as string, location: null as unknown as string, startDate: null, endDate: null, current: null, description: null as unknown as string, companyWebsite: null as unknown as string });
+    expect(component.experienceForm.controls.current.value).toBeFalse();
+    component.openEducationEdit({ id: 6, institution: null as unknown as string, degree: null as unknown as string, fieldOfStudy: null as unknown as string, startDate: null, endDate: null, current: null, description: null as unknown as string, institutionWebsite: null as unknown as string });
+    expect(component.educationForm.controls.institution.value).toBe('');
+    expect(component.dateRange('2024-01-15', '2024-03-01', true)).toContain('Present');
+    expect(component.dateRange(null, null, false)).toContain('—');
+    expect(component.iconLabel('  angular ')).toBe('AN');
+    expect(component.iconLabel(null)).toBe('✳');
+    expect(component.technologyIcon(null)).toBeUndefined();
+    expect(component.technologyIcon('angular')?.id).toBe('angular');
+    expect(component.periodInvalid('2025-02-01', '2025-01-01')).toBeTrue();
+  });
+
+  it('rejects invalid HTTP URLs and reversed education dates', () => {
+    const component = fixture.componentInstance;
+    component.openCreate();
+    component.skillForm.controls.url.setValue('ftp://example.test');
+    component.save();
+    expect(api.createSkill).not.toHaveBeenCalled();
+    expect(component.validationError()).toContain('HTTP(S)');
+
+    component.activeTab.set('experience');
+    component.openCreate();
+    component.experienceForm.controls.companyWebsite.setValue('not-a-url');
+    component.save();
+    expect(api.createExperience).not.toHaveBeenCalled();
+
+    component.activeTab.set('education');
+    component.openCreate();
+    component.educationForm.controls.institutionWebsite.setValue('javascript:alert(1)');
+    component.save();
+    expect(api.createEducation).not.toHaveBeenCalled();
+    component.educationForm.reset({ institution: 'ENIT', degree: '', fieldOfStudy: '', startDate: '2026-01-01', endDate: '2025-01-01', current: false, description: '', institutionWebsite: '' });
+    component.save();
+    expect(api.createEducation).not.toHaveBeenCalled();
+    expect(component.validationError()).toContain('End date');
+  });
+
+  it('maps HTTP status codes when save and delete requests fail', () => {
+    const component = fixture.componentInstance;
+    api.createSkill.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    component.openCreate();
+    component.save();
+    expect(component.actionError()).toContain('invalid');
+
+    api.updateSkill.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    component.openSkillEdit({ id: 1, name: 'Java', category: '', level: '', icon: '', url: '' });
+    component.save();
+    expect(component.actionError()).toContain('denied');
+
+    api.createExperience.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    component.activeTab.set('experience');
+    component.openCreate();
+    component.save();
+    expect(component.actionError()).toContain('no longer exists');
+
+    api.createEducation.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.activeTab.set('education');
+    component.openCreate();
+    component.save();
+    expect(component.actionError()).toContain('server could not complete');
+  });
+
+  it('ignores duplicate save and delete submissions while a request is in flight', () => {
+    const component = fixture.componentInstance;
+    component.saving.set(true);
+    component.save();
+    expect(api.createSkill).not.toHaveBeenCalled();
+    component.saving.set(false);
+    component.closeEditor();
+    component.confirmDelete();
+    expect(api.deleteSkill).not.toHaveBeenCalled();
+    component.deleting.set(true);
+    component.askDelete('skills', { id: 1, name: 'Java', category: '', level: '', icon: '', url: '' });
+    component.cancelDelete();
+    expect(component.deleteTarget()).not.toBeNull();
+  });
+
+  it('updates an existing list item instead of duplicating it', () => {
+    const component = fixture.componentInstance;
+    component.skills.set([{ id: 1, name: 'Java', category: 'Backend', level: 'Advanced', icon: 'java', url: '' }]);
+    component.openSkillEdit({ id: 1, name: 'Java', category: 'Backend', level: 'Advanced', icon: 'java', url: '' });
+    component.save();
+    expect(component.skills().length).toBe(1);
+    expect(component.skills()[0].level).toBe('Expert');
+  });
+
+  it('deletes experience and education after confirmation and reports delete errors', () => {
+    const component = fixture.componentInstance;
+    component.experiences.set([{ id: 2, position: 'Engineer', company: 'Example', location: '', startDate: null, endDate: null, current: false, description: '', companyWebsite: '' }]);
+    component.education.set([{ id: 3, institution: 'ENIT', degree: '', fieldOfStudy: '', startDate: null, endDate: null, current: false, description: '', institutionWebsite: '' }]);
+    component.askDelete('experience', component.experiences()[0]);
+    component.confirmDelete();
+    expect(api.deleteExperience).toHaveBeenCalledWith(2);
+    expect(component.experiences()).toEqual([]);
+
+    component.askDelete('education', component.education()[0]);
+    component.confirmDelete();
+    expect(api.deleteEducation).toHaveBeenCalledWith(3);
+    expect(component.education()).toEqual([]);
+
+    api.deleteSkill.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    component.askDelete('skills', { id: 9, name: 'Go', category: '', level: '', icon: '', url: '' });
+    component.confirmDelete();
+    expect(component.actionError()).toContain('session has expired');
+  });
+
+  it('closes dialogs with Escape and traps keyboard focus', () => {
+    const component = fixture.componentInstance;
+    component.openCreate();
+    component.onEscape();
+    expect(component.editorOpen()).toBeFalse();
+    component.askDelete('skills', { id: 1, name: 'Java', category: '', level: '', icon: '', url: '' });
+    component.onEscape();
+    expect(component.deleteTarget()).toBeNull();
+
+    const dialog = document.createElement('div');
+    const first = document.createElement('button');
+    const last = document.createElement('button');
+    dialog.append(first, last);
+    document.body.append(dialog);
+    first.focus();
+    const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    spyOn(shiftTab, 'preventDefault');
+    spyOn(last, 'focus');
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => first });
+    component.trapDialogFocus(shiftTab, dialog);
+    expect(shiftTab.preventDefault).toHaveBeenCalled();
+    last.focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    spyOn(tab, 'preventDefault');
+    spyOn(first, 'focus');
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => last });
+    component.trapDialogFocus(tab, dialog);
+    expect(tab.preventDefault).toHaveBeenCalled();
+    component.trapDialogFocus(new KeyboardEvent('keydown', { key: 'Enter' }), dialog);
+    component.trapDialogFocus(new KeyboardEvent('keydown', { key: 'Tab' }), undefined);
+    dialog.remove();
+  });
+
+  it('chooses and clears skill icons from the picker', fakeAsync(() => {
+    const component = fixture.componentInstance;
+    component.openCreate();
+    fixture.detectChanges();
+    component.chooseSkillIcon('mysql');
+    expect(component.skillForm.controls.icon.value).toBe('mysql');
+    expect(component.iconPickerOpen()).toBeFalse();
+    component.iconPickerOpen.set(true);
+    component.closeIconPicker();
+    expect(component.iconPickerOpen()).toBeFalse();
+    component.validationError.set('stale');
+    component.clearValidationError();
+    expect(component.validationError()).toBe('');
+    tick();
+  }));
 });

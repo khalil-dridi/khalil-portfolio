@@ -531,4 +531,102 @@ describe('AdminProjects', () => {
     expect(api.uploadAdminImage).toHaveBeenCalledWith(project.id, image);
     expect(api.uploadAdminVideo).toHaveBeenCalledWith(project.id, video);
   });
+
+  it('rejects a non-list payload and maps storage status codes', () => {
+    fixture.destroy();
+    api.getAdminProjects.and.returnValue(of({ not: 'a-list' } as unknown as Project[]));
+    fixture = TestBed.createComponent(AdminProjects);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.error()).toContain('not a list');
+    expect(fixture.componentInstance.projects()).toEqual([]);
+
+    const component = fixture.componentInstance;
+    expect(component.displayBytes(2 * 1024 * 1024)).toContain('MiB');
+    expect(component.formatBytes(512)).toContain('KiB');
+    component.openCreate();
+    component.form.setValue({ title: 'A', description: 'B', technologies: '', githubUrl: '' });
+    api.createAdminProject.and.returnValue(throwError(() => ({ status: 413 })));
+    component.save();
+    expect(component.error()).toContain('allowed size');
+    api.createAdminProject.and.returnValue(throwError(() => ({ status: 502 })));
+    component.save();
+    expect(component.error()).toContain('temporarily unavailable');
+    api.createAdminProject.and.returnValue(throwError(() => ({ status: 503 })));
+    component.save();
+    expect(component.error()).toContain('not configured');
+    api.createAdminProject.and.returnValue(throwError(() => ({ status: 415 })));
+    component.save();
+    expect(component.error()).toContain('not supported');
+    api.createAdminProject.and.returnValue(throwError(() => ({ status: 500 })));
+    component.save();
+    expect(component.error()).toContain('could not save');
+    api.createAdminProject.and.returnValue(throwError(() => ({ status: 401 })));
+    component.save();
+    expect(component.error()).toContain('session expired');
+  });
+
+  it('blocks editor actions during an upload and closes dialogs with Escape', () => {
+    const component = fixture.componentInstance;
+    component.imageUpload.set({
+      phase: 'uploading', fileName: 'cover.png', fileSize: 10, loaded: 1, total: 10, progress: 10, error: null,
+    });
+    expect(component.hasActiveUploads).toBeTrue();
+    component.openCreate();
+    component.openEdit(project);
+    component.openDetails(project);
+    expect(component.editorOpen()).toBeFalse();
+    expect(component.detailsProject()).toBeNull();
+    component.imageUpload.set(null);
+    component.openDetails(project);
+    component.onEscape();
+    expect(component.detailsProject()).toBeNull();
+    component.openCreate();
+    component.onEscape();
+    expect(component.editorOpen()).toBeFalse();
+    component.askDelete(project);
+    component.onEscape();
+    expect(component.deleteTarget()).toBeNull();
+    component.ngOnDestroy();
+  });
+
+  it('handles upload progress, empty media URLs and delete failures', () => {
+    const component = fixture.componentInstance;
+    const image = new File(['image'], 'cover.png', { type: 'image/png' });
+    const events = new Subject<any>();
+    api.uploadAdminImage.and.returnValue(events);
+    component.openDetails(project);
+    component.imageFile.set(image);
+    component.uploadSelected('image');
+    events.next({ type: HttpEventType.Sent });
+    events.next({ type: HttpEventType.UploadProgress, loaded: 100, total: 100 });
+    expect(component.imageUpload()?.phase).toBe('processing');
+    events.next(new HttpResponse({ body: { mediaUrl: '', contentType: 'image/png' } }));
+    expect(component.imageUpload()?.error).toContain('no media URL');
+    events.complete();
+
+    api.deleteAdminVideo.and.returnValue(throwError(() => ({ status: 404 })));
+    component.deleteMedia('video');
+    expect(component.error()).toContain('no longer exists');
+    api.deleteAdminProject.and.returnValue(throwError(() => ({ status: 400 })));
+    component.askDelete(project);
+    component.confirmDelete();
+    expect(component.error()).toContain('invalid');
+    component.confirmDelete();
+  });
+
+  it('rejects mismatched video extensions and refreshes a stale editor payload', () => {
+    const component = fixture.componentInstance;
+    const input = document.createElement('input');
+    const mismatched = new File(['video'], 'demo.mp4', { type: 'video/webm' });
+    Object.defineProperty(input, 'files', { value: [mismatched], configurable: true });
+    component.selectVideo({ target: input } as unknown as Event);
+    expect(component.error()).toContain('MP4 ou WebM');
+
+    api.getAdminProject.and.returnValue(throwError(() => new Error('gone')));
+    component.openEdit(project);
+    expect(component.error()).toContain('refresh this project');
+    api.getAdminProject.and.returnValue(of({ ...project, title: 'Fresh title', technologies: null, githubUrl: null }));
+    component.openEdit(project);
+    expect(component.form.controls.title.value).toBe('Fresh title');
+  });
 });

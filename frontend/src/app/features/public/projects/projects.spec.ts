@@ -173,4 +173,59 @@ describe('Projects', () => {
     expect(fixture.nativeElement.textContent).toContain('Repository link not available');
     expect(fixture.nativeElement.querySelector('.github-open')).toBeNull();
   });
+
+  it('swipes the carousel, ignores tiny movements and cancels pointer tracking', () => {
+    http.expectOne('/api/projects').flush([
+      project,
+      { ...project, id: 8, title: 'Project Two' },
+      { ...project, id: 9, title: 'Project Three' },
+      { ...project, id: 10, title: 'Project Four' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.position(3)).toBe('hidden');
+    component.goTo(-1);
+    component.goTo(99);
+    expect(component.activeIndex()).toBe(0);
+    component.keydown(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(component.activeIndex()).toBe(3);
+
+    const carousel: HTMLElement = fixture.nativeElement.querySelector('.project-carousel');
+    carousel.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: 200, bubbles: true }));
+    carousel.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', clientX: 120, bubbles: true }));
+    expect(component.activeIndex()).toBe(0);
+    carousel.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'pen', clientX: 80, bubbles: true }));
+    carousel.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'pen', clientX: 160, bubbles: true }));
+    expect(component.activeIndex()).toBe(3);
+    carousel.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: 100, bubbles: true }));
+    carousel.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', clientX: 110, bubbles: true }));
+    expect(component.activeIndex()).toBe(3);
+    carousel.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: 100, bubbles: true }));
+    component.pointerCancel();
+    carousel.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', clientX: 10, bubbles: true }));
+    expect(component.activeIndex()).toBe(3);
+    component.pointerDown({ pointerType: 'mouse', clientX: 10, target: document.createElement('div') } as unknown as PointerEvent);
+  });
+
+  it('normalizes media URLs and closes dialogs from the backdrop', () => {
+    http.expectOne('/api/projects').flush([{ ...project, backgroundImageUrl: 'uploads/cover.png', githubUrl: 'github.com/example' }]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.mediaUrl(null)).toBeNull();
+    expect(component.mediaUrl('https://cdn.example/a.png')).toBe('https://cdn.example/a.png');
+    expect(component.mediaUrl('uploads/cover.png')).toBe('/uploads/cover.png');
+    expect(component.githubUrl({ ...project, githubUrl: 'not-a-url' })).toBeNull();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    component.open(project, 'description');
+    fixture.detectChanges();
+    expect(dialog.open).toBeTrue();
+    component.backdrop({ target: dialog } as unknown as MouseEvent);
+    expect(component.selected()).toBeNull();
+    component.open(project, 'description');
+    const cancel = new Event('cancel', { cancelable: true });
+    spyOn(cancel, 'preventDefault');
+    component.escape(cancel);
+    expect(cancel.preventDefault).toHaveBeenCalled();
+    expect(component.technologies({ ...project, technologies: null })).toEqual([]);
+  });
 });
