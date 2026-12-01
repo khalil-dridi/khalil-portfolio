@@ -25,6 +25,8 @@ import java.util.Map;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.EnumSet;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -325,26 +327,24 @@ class CloudinaryProjectMediaStorageServiceTest {
                 () -> new CloudinaryProjectMediaStorageService(cloudinary, properties, local, link));
     }
 
-    @Test void rejectsPubliclyWritableStagingParentWithoutStickyBit() throws Exception {
-        Path unsafeParent = Files.createDirectory(tempDirectory.resolve("unsafe-parent"));
-        Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwxrwxrwx"));
-        try {
-            assertThrows(IllegalStateException.class, () -> new CloudinaryProjectMediaStorageService(
-                    cloudinary, properties, local, unsafeParent.resolve("staging")));
-        } finally {
-            Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwx------"));
-        }
+    @Test void rejectsGroupWritableStagingParentWithoutStickyBit() {
+        var permissions = EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE,
+                PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_WRITE);
+        assertThrows(IOException.class,
+                () -> CloudinaryProjectMediaStorageService.verifyParentPermissions(permissions, false));
     }
 
-    @Test void rejectsOtherWritableStagingParentEvenWhenGroupIsNotWritable() throws Exception {
-        Path unsafeParent = Files.createDirectory(tempDirectory.resolve("other-writable-parent"));
-        Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwxr-xrwx"));
-        try {
-            assertThrows(IllegalStateException.class, () -> new CloudinaryProjectMediaStorageService(
-                    cloudinary, properties, local, unsafeParent.resolve("staging")));
-        } finally {
-            Files.setPosixFilePermissions(unsafeParent, PosixFilePermissions.fromString("rwx------"));
-        }
+    @Test void rejectsOtherWritableStagingParentEvenWhenGroupIsNotWritable() {
+        var permissions = EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE,
+                PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.OTHERS_WRITE);
+        assertThrows(IOException.class,
+                () -> CloudinaryProjectMediaStorageService.verifyParentPermissions(permissions, false));
+    }
+
+    @Test void permitsWritableSharedStagingParentOnlyWhenStickyBitIsPresent() throws Exception {
+        var permissions = EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE,
+                PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.OTHERS_WRITE);
+        assertDoesNotThrow(() -> CloudinaryProjectMediaStorageService.verifyParentPermissions(permissions, true));
     }
 
     @Test void startupRemovesAbandonedSessionFromADeadProcess() throws Exception {

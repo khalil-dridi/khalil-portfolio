@@ -154,9 +154,14 @@ public class CloudinaryProjectMediaStorageService implements ProjectMediaStorage
 
     private static void verifyParentIsNotPubliclyWritable(Path directory) throws IOException {
         Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(directory, LinkOption.NOFOLLOW_LINKS);
-        if (permissions.contains(PosixFilePermission.GROUP_WRITE) || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
-            int mode = (Integer) Files.getAttribute(directory, "unix:mode", LinkOption.NOFOLLOW_LINKS);
-            if ((mode & 0_1000) == 0) throw new IOException("Staging parent directory is publicly writable");
+        int mode = (Integer) Files.getAttribute(directory, "unix:mode", LinkOption.NOFOLLOW_LINKS);
+        verifyParentPermissions(permissions, (mode & 0_1000) != 0);
+    }
+
+    static void verifyParentPermissions(Set<PosixFilePermission> permissions, boolean stickyBit) throws IOException {
+        if ((permissions.contains(PosixFilePermission.GROUP_WRITE) || permissions.contains(PosixFilePermission.OTHERS_WRITE))
+                && !stickyBit) {
+            throw new IOException("Staging parent directory is publicly writable");
         }
     }
 

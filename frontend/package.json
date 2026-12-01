@@ -29,6 +29,7 @@
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
     "devicon": "^2.18.0",
+    "pdfjs-dist": "5.4.624",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
@@ -46,7 +47,7 @@
     "karma-jasmine-html-reporter": "~2.1.0",
     "typescript": "~5.9.2"
   },
-    "allowScripts": {
+  "allowScripts": {
     "@parcel/watcher@2.6.0": true,
     "esbuild@0.28.1": true,
     "lmdb@3.4.2": true,

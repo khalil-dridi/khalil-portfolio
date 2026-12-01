@@ -14,6 +14,8 @@ describe('Home', () => {
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    const loader = Home.prototype as unknown as { loadResumeDocument: () => Promise<void> };
+    spyOn(loader, 'loadResumeDocument').and.resolveTo();
     fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
   });
@@ -44,8 +46,8 @@ describe('Home', () => {
 
     const preview = fixture.nativeElement.querySelector('[role="dialog"]');
     expect(preview).not.toBeNull();
-    expect(preview.querySelector('iframe[title="Aperçu du CV"]')?.getAttribute('src'))
-      .toBe('https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf#navpanes=0&pagemode=none&view=FitH');
+    expect(preview.querySelector('iframe')).toBeNull();
+    expect(preview.querySelector('canvas.resume-pdf-canvas')).not.toBeNull();
     expect(preview.querySelector('a.resume-download-link')?.getAttribute('href'))
       .toBe('https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf');
     expect(preview.querySelector('a.resume-download-link')?.textContent).toContain('Télécharger le CV');
@@ -66,8 +68,6 @@ describe('Home', () => {
     const home = fixture.componentInstance;
     const accepted = 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf';
     expect(home.validatedResumeUrl(accepted, 'demo')).toBe(accepted);
-    expect(home.trustedResumeUrl(accepted, 'demo')).not.toBeNull();
-    expect(home.resumeViewerUrl(accepted, 'demo')).toContain('#navpanes=0');
     expect(home.validatedResumeUrl(
       'https://res.cloudinary.com/demo/raw/upload/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
       'demo',
@@ -92,8 +92,6 @@ describe('Home', () => {
       'not a valid URL',
     ]) {
       expect(home.validatedResumeUrl(invalid, 'demo')).toBeNull();
-      expect(home.trustedResumeUrl(invalid, 'demo')).toBeNull();
-      expect(home.resumeViewerUrl(invalid, 'demo')).toBeNull();
     }
     expect(home.validatedResumeUrl(null, 'demo')).toBeNull();
     expect(home.validatedResumeUrl(accepted, null)).toBeNull();

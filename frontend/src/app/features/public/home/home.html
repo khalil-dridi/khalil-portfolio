@@ -67,8 +67,17 @@
         <button class="resume-close" type="button" aria-label="Fermer l’aperçu du CV" (click)="closeResumePreview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
       @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName); as resumeUrl) {
-        <div class="resume-document-frame"><iframe [src]="trustedResumeUrl(resumeUrl, profile.cloudinaryCloudName)" title="Aperçu du CV" loading="lazy"></iframe></div>
+        <div class="resume-document-frame" aria-live="polite">
+          @if (resumeLoading()) { <p class="resume-preview-state" role="status">Chargement du CV…</p> }
+          @if (resumeError()) { <p class="resume-preview-state" role="alert">{{ resumeError() }}</p> }
+          <canvas #resumeCanvas class="resume-pdf-canvas" aria-label="Page {{ resumePage() }} du CV"></canvas>
+        </div>
         <footer class="resume-modal-footer">
+          <div class="resume-page-controls" aria-label="Navigation dans le CV">
+            <button type="button" class="resume-page-button" [disabled]="resumePage() <= 1 || resumeLoading()" (click)="showResumePage(resumePage() - 1)" aria-label="Page précédente">‹</button>
+            <span>Page {{ resumePage() }} / {{ resumePageCount() }}</span>
+            <button type="button" class="resume-page-button" [disabled]="resumePage() >= resumePageCount() || resumeLoading()" (click)="showResumePage(resumePage() + 1)" aria-label="Page suivante">›</button>
+          </div>
           <a class="resume-download-link" [href]="resumeUrl" [attr.download]="fullName(profile) ? fullName(profile) + '-CV' : 'CV'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Télécharger le CV</a>
         </footer>
       }
