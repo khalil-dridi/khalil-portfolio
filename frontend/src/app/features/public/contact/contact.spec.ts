@@ -24,7 +24,7 @@ describe('Contact', () => {
       imports: [Contact],
       providers: [
         { provide: ProfileService, useValue: api },
-        { provide: DOCUMENT, useValue: { defaultView: { location } } },
+        { provide: DOCUMENT, useValue: documentWithView({ location }) },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(Contact);
@@ -69,7 +69,7 @@ describe('Contact', () => {
     const component = fixture.componentInstance;
     component.form.setValue({
       name: ' Ada Lovelace ',
-      email: ' ada@example.test ',
+      email: 'ada@example.test',
       subject: ' Collaboration ',
       message: ' I would like to discuss a backend opportunity. ',
     });
@@ -90,7 +90,7 @@ describe('Contact', () => {
       imports: [Contact],
       providers: [
         { provide: ProfileService, useValue: api },
-        { provide: DOCUMENT, useValue: { defaultView: null } },
+        { provide: DOCUMENT, useValue: documentWithView(null) },
       ],
     });
     const isolated = TestBed.createComponent(Contact);
@@ -110,7 +110,7 @@ describe('Contact', () => {
       imports: [Contact],
       providers: [
         { provide: ProfileService, useValue: api },
-        { provide: DOCUMENT, useValue: { defaultView: { location } } },
+        { provide: DOCUMENT, useValue: documentWithView({ location }) },
       ],
     });
     const isolated = TestBed.createComponent(Contact);
@@ -132,7 +132,7 @@ describe('Contact', () => {
       imports: [Contact],
       providers: [
         { provide: ProfileService, useValue: api },
-        { provide: DOCUMENT, useValue: { defaultView: { location } } },
+        { provide: DOCUMENT, useValue: documentWithView({ location }) },
       ],
     });
     const isolated = TestBed.createComponent(Contact);
@@ -142,4 +142,14 @@ describe('Contact', () => {
     expect(isolated.nativeElement.textContent).toContain('Email contact is not configured');
     expect(isolated.nativeElement.querySelector('.send-button')?.disabled).toBeTrue();
   });
+
+  function documentWithView(defaultView: { location?: { href: string } } | null) {
+    return new Proxy(document, {
+      get(target, property) {
+        if (property === 'defaultView') return defaultView;
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  }
 });

@@ -1,12 +1,13 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, ViewChild, inject, signal } from '@angular/core';
-import { getDocument, GlobalWorkerOptions, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
+import { type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { profileErrorMessage } from '../../profile/data-access/profile-error';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
+import { PdfJsAdapter } from './pdfjs.adapter';
 
 const RESUME_ORIGIN = 'https://res.cloudinary.com';
 const RESUME_PATH = /^\/([^/]+)\/raw\/upload\/(?:v\d+\/)?khalil-portfolio\/profile\/cv\/cv-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.pdf$/i;
@@ -20,6 +21,7 @@ export class Home {
   private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly pdfJs = inject(PdfJsAdapter);
   readonly profile = signal<PublicProfile | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
@@ -157,8 +159,8 @@ export class Home {
     }
 
     try {
-      GlobalWorkerOptions.workerSrc = new URL('assets/pdfjs/pdf.worker.min.mjs', this.document.baseURI).toString();
-      const documentTask = getDocument({ url, isEvalSupported: false, enableXfa: false });
+      this.pdfJs.configureWorker(new URL('assets/pdfjs/pdf.worker.min.mjs', this.document.baseURI).toString());
+      const documentTask = this.pdfJs.getDocument({ url, isEvalSupported: false, enableXfa: false });
       this.resumeLoadingTask = documentTask;
       const pdf = await documentTask.promise;
       if (!this.resumePreviewOpen() || this.resumeRequestId !== requestId || this.resumeLoadingTask !== documentTask) {
@@ -199,6 +201,6 @@ export class Home {
   }
 
   private prefersReducedMotion(): boolean {
-    return this.document?.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
+    return this.document?.defaultView?.matchMedia('(prefers-reduced-motion: reduce)')?.matches ?? true;
   }
 }

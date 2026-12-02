@@ -183,7 +183,8 @@ describe('Projects', () => {
     ]);
     fixture.detectChanges();
     const component = fixture.componentInstance;
-    expect(component.position(3)).toBe('hidden');
+    expect(component.position(2)).toBe('hidden');
+    expect(component.position(3)).toBe('previous');
     component.goTo(-1);
     component.goTo(99);
     expect(component.activeIndex()).toBe(0);

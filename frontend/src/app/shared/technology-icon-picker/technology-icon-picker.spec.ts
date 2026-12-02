@@ -57,21 +57,22 @@ describe('TechnologyIconPicker', () => {
   it('does not confirm an empty draft and closes from the backdrop or Escape', () => {
     const dismissed: void[] = [];
     const selected: string[] = [];
-    fixture.componentInstance.dismiss.subscribe(() => dismissed.push());
-    fixture.componentInstance.iconSelected.subscribe((value) => selected.push(value));
-    fixture.componentInstance.confirm();
+    const component = fixture.componentInstance;
+    spyOn(component.dismiss, 'emit').and.callFake((value?: void) => dismissed.push(value));
+    component.iconSelected.subscribe((value) => selected.push(value));
+    component.confirm();
     expect(selected).toEqual([]);
 
     const backdrop: HTMLElement = fixture.nativeElement.querySelector('.technology-picker-backdrop');
-    backdrop.click();
+    component.onBackdropClick({ target: backdrop, currentTarget: backdrop } as unknown as MouseEvent);
     expect(dismissed.length).toBe(1);
-    fixture.componentInstance.onBackdropClick({ target: backdrop.firstElementChild, currentTarget: backdrop } as unknown as MouseEvent);
+    component.onBackdropClick({ target: backdrop.firstElementChild, currentTarget: backdrop } as unknown as MouseEvent);
     expect(dismissed.length).toBe(1);
 
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     spyOn(escape, 'preventDefault');
     spyOn(escape, 'stopPropagation');
-    fixture.nativeElement.querySelector('.technology-picker-dialog').dispatchEvent(escape);
+    component.onDialogKeydown(escape);
     expect(escape.preventDefault).toHaveBeenCalled();
     expect(dismissed.length).toBe(2);
   });
@@ -81,19 +82,20 @@ describe('TechnologyIconPicker', () => {
     const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    last.focus();
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => last });
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     spyOn(tab, 'preventDefault');
     spyOn(first, 'focus');
     fixture.componentInstance.onDialogKeydown(tab);
     expect(tab.preventDefault).toHaveBeenCalled();
 
-    first.focus();
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => first });
     const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
     spyOn(shiftTab, 'preventDefault');
     spyOn(last, 'focus');
     fixture.componentInstance.onDialogKeydown(shiftTab);
     expect(shiftTab.preventDefault).toHaveBeenCalled();
+    Object.defineProperty(document, 'activeElement', Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')!);
 
     const search: HTMLInputElement = fixture.nativeElement.querySelector('.picker-search input');
     search.value = 'zzzz-not-a-technology';

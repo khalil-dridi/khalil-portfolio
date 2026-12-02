@@ -3,20 +3,25 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import * as pdfjs from 'pdfjs-dist';
 import { Home } from './home';
+import { PdfJsAdapter } from './pdfjs.adapter';
 
 describe('Home', () => {
   let fixture: ComponentFixture<Home>;
   let http: HttpTestingController;
+  let pdfJs: jasmine.SpyObj<PdfJsAdapter>;
 
   beforeEach(async () => {
+    pdfJs = jasmine.createSpyObj<PdfJsAdapter>('PdfJsAdapter', ['getDocument', 'configureWorker']);
+    pdfJs.getDocument.and.callFake(() => mockPdfTask() as never);
     await TestBed.configureTestingModule({
       imports: [Home],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: PdfJsAdapter, useValue: pdfJs },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    spyOn(pdfjs, 'getDocument').and.callFake(() => mockPdfTask() as never);
     fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
   });
@@ -243,14 +248,14 @@ describe('Home', () => {
       }),
       destroy,
     };
-    (pdfjs.getDocument as jasmine.Spy).and.returnValue({ promise: Promise.resolve(pdf), destroy });
+    pdfJs.getDocument.and.returnValue({ promise: Promise.resolve(pdf), destroy } as never);
     fixture.componentInstance.openResumePreview();
     await fixture.whenStable();
     expect(fixture.componentInstance.resumePageCount()).toBe(1);
     expect(fixture.componentInstance.resumeLoading()).toBeFalse();
 
     const stale = { promise: Promise.resolve({ ...pdf, destroy }), destroy };
-    (pdfjs.getDocument as jasmine.Spy).and.returnValue(stale);
+    pdfJs.getDocument.and.returnValue(stale as never);
     fixture.componentInstance.openResumePreview();
     fixture.componentInstance.closeResumePreview();
     await fixture.whenStable();
@@ -271,25 +276,30 @@ describe('Home', () => {
       resumeUrl: 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
       cloudinaryCloudName: 'demo', githubUrl: null, linkedinUrl: null, availability: false,
     });
-    (pdfjs.getDocument as jasmine.Spy).and.returnValue({
+    pdfJs.getDocument.and.callFake(() => ({
       promise: Promise.reject(new Error('network')),
       destroy: () => Promise.resolve(),
-    });
+    }) as never);
     home.openResumePreview();
     await fixture.whenStable();
     expect(home.resumeError()).toContain('n’a pas pu être chargé');
   });
 
   it('treats a missing window as reduced motion', () => {
+    http.expectOne('/api/profile').flush({
+      firstName: null, lastName: null, professionalTitle: null, biography: null, email: null,
+      phone: null, location: null, profileImageUrl: null, resumeUrl: null, githubUrl: null,
+      linkedinUrl: null, availability: false,
+    });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [Home],
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: DOCUMENT, useValue: { body: document.body, defaultView: null, querySelector: () => null, baseURI: document.baseURI } },
+        { provide: PdfJsAdapter, useValue: pdfJs },
+        { provide: DOCUMENT, useValue: documentWithView(null) },
       ],
     });
-    spyOn(pdfjs, 'getDocument').and.callFake(() => mockPdfTask() as never);
     const isolated = TestBed.createComponent(Home);
     TestBed.inject(HttpTestingController).expectOne('/api/profile').flush({
       firstName: null, lastName: null, professionalTitle: null, biography: null, email: null,
@@ -302,6 +312,16 @@ describe('Home', () => {
     } as unknown as PointerEvent);
     expect(target.style.getPropertyValue('--pointer-x')).toBe('');
   });
+
+  function documentWithView(defaultView: Window | null) {
+    return new Proxy(document, {
+      get(target, property) {
+        if (property === 'defaultView') return defaultView;
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  }
 
   function mockPdfTask() {
     return {
