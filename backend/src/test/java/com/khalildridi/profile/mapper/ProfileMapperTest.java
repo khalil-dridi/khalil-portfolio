@@ -28,4 +28,32 @@ class ProfileMapperTest {
         var dto = new ProfileMapper(properties).toPublic(profile());
         assertThat(dto.cloudinaryCloudName()).isEqualTo("portfolio-cloud");
     }
+    @Test
+    void mapsCloudinaryProfileImageUrl() throws Exception {
+        Profile p = profile();
+
+        p.setCloudinaryProfileImage(
+                "https://res.cloudinary.com/cloud/image/upload/photo.png",
+                "profile/photo-123",
+                "image"
+        );
+
+        var result = new ProfileMapper().toPublic(p);
+
+        assertThat(result.profileImageUrl())
+                .isEqualTo("https://res.cloudinary.com/cloud/image/upload/photo.png");
+    }
+
+    @Test
+    void fallsBackToLocalImageWhenCloudinaryUrlIsBlank() throws Exception {
+        Profile p = profile();
+
+        p.setCloudinaryProfileImage("", "profile/photo-123", "image");
+
+        ReflectionTestUtils.setField(p, "profileImagePath", "legacy.png");
+
+        var result = new ProfileMapper().toPublic(p);
+
+        assertThat(result.profileImageUrl()).isEqualTo("/api/profile/image");
+    }
 }

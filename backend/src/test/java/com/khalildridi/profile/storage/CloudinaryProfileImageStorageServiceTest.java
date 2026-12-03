@@ -137,4 +137,50 @@ class CloudinaryProfileImageStorageServiceTest {
 
         verifyNoInteractions(uploader);
     }
+    @Test
+    void ignoresNullOrBlankImageReferences() {
+        storage.delete(null);
+        storage.delete(" ");
+
+        verifyNoInteractions(uploader);
+    }
+
+    @Test
+    void acceptsNotFoundWhenDeletingCloudinaryImage() throws Exception {
+        when(uploader.destroy(eq("folder/missing"), anyMap()))
+                .thenReturn(Map.of("result", "not found"));
+
+        storage.delete("folder/missing");
+
+        verify(uploader).destroy(eq("folder/missing"), anyMap());
+    }
+
+    @Test
+    void rejectsDeletionWhenCloudinaryDoesNotConfirm() throws Exception {
+        when(uploader.destroy(eq("folder/photo-123"), anyMap()))
+                .thenReturn(Map.of("result", "error"));
+
+        assertThatThrownBy(() -> storage.delete("folder/photo-123"))
+                .isInstanceOf(ImageStorageException.class);
+    }
+
+    @Test
+    void wrapsCloudinaryDeletionFailure() throws Exception {
+        when(uploader.destroy(eq("folder/photo-123"), anyMap()))
+                .thenThrow(new IOException("Deletion failed"));
+
+        assertThatThrownBy(() -> storage.delete("folder/photo-123"))
+                .isInstanceOf(ImageStorageException.class)
+                .hasMessage("Cloudinary profile image deletion failed");
+    }
+
+    @Test
+    void rejectsDeletionWhenCloudinaryIsNotConfigured() {
+        properties.setApiSecret("");
+
+        assertThatThrownBy(() -> storage.delete("folder/photo-123"))
+                .isInstanceOf(CloudinaryNotConfiguredException.class);
+
+        verifyNoInteractions(uploader);
+    }
 }

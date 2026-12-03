@@ -16,4 +16,27 @@ class ProfileTest {
         Profile p=profile(); p.setProfileImagePath("generated.png"); assertThat(p.getProfileImagePath()).isEqualTo("generated.png");
         p.setProfileImagePath(null); assertThat(p.getProfileImagePath()).isNull();
     }
+    @Test
+    void cloudinaryProfileImageCanBeSetAndCleared() throws Exception {
+        Profile p = profile();
+
+        p.setCloudinaryProfileImage(
+                "https://res.cloudinary.com/cloud/image/upload/photo.png",
+                "profile/photo-123",
+                "image"
+        );
+
+        assertThat(p.getProfileImageUrl())
+                .isEqualTo("https://res.cloudinary.com/cloud/image/upload/photo.png");
+        assertThat(p.getProfileImagePublicId()).isEqualTo("profile/photo-123");
+        assertThat(p.getProfileImageResourceType()).isEqualTo("image");
+        assertThat(p.getProfileImagePath()).isNull();
+
+        p.clearProfileImage();
+
+        assertThat(p.getProfileImageUrl()).isNull();
+        assertThat(p.getProfileImagePublicId()).isNull();
+        assertThat(p.getProfileImageResourceType()).isNull();
+        assertThat(p.getProfileImagePath()).isNull();
+    }
 }
