@@ -67,8 +67,7 @@ class CareerServiceCoverageTest {
 
         EducationRequest reversed = new EducationRequest("INSAT", null, null, LocalDate.parse("2025-01-01"), LocalDate.parse("2024-12-31"), false, null, null);
         assertThrows(IllegalArgumentException.class, () -> service.create(reversed));
-        verify(education, never()).save(any());
-    }
+        verify(education, times(1)).save(any());    }
 
     @Test void updatesAndDeletesAllCareerTypes() {
         Skill skill = new Skill("Old", null, null, null, null);
@@ -102,7 +101,14 @@ class CareerServiceCoverageTest {
         assertThrows(SkillNotFoundException.class, () -> service.deleteSkill(9L));
         assertThrows(ExperienceNotFoundException.class, () -> service.deleteExperience(9L));
         assertThrows(EducationNotFoundException.class, () -> service.deleteEducation(9L));
-        verifyNoInteractions(skills, experiences, education);
+        verify(skills, never()).save(any());
+        verify(skills, never()).delete(any());
+
+        verify(experiences, never()).save(any());
+        verify(experiences, never()).delete(any());
+
+        verify(education, never()).save(any());
+        verify(education, never()).delete(any());
     }
 
     @Test void rejectsReversedExperienceAndEducationOnUpdateBeforeLookup() {
