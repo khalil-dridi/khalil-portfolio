@@ -95,20 +95,75 @@ public class ProfileService {
         try { var uri=java.net.URI.create(value); if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) || uri.getHost()==null) throw new IllegalArgumentException(); }
         catch (IllegalArgumentException e) { throw new InvalidProfileException("Invalid URL for " + field); }
     }
-    @Transactional public ProfileImageResponse upload(MultipartFile file) {
-        Profile p=profile();
-        StoredImage fresh=storage.store(file);
-        String old=p.getProfileImagePath();
-        try { p.setProfileImagePath(fresh.key()); repository.saveAndFlush(p); }
-        catch (RuntimeException e) { storage.delete(fresh.key()); throw e; }
-        afterCompletion(() -> { if (old != null) storage.delete(old); }, () -> storage.delete(fresh.key()));
-        return new ProfileImageResponse("/api/profile/image", fresh.contentType());
+    @Transactional
+    public ProfileImageResponse upload(MultipartFile file) {
+        Profile p = profile();
+
+        StoredImage fresh = storage.store(file);
+
+        String oldLocalKey = p.getProfileImagePath();
+        String oldPublicId = p.getProfileImagePublicId();
+
+        try {
+            if (fresh.publicId() != null) {
+                p.setCloudinaryProfileImage(
+                        fresh.secureUrl(),
+                        fresh.publicId(),
+                        fresh.resourceType()
+                );
+            } else {
+                p.setProfileImagePath(fresh.key());
+            }
+
+            repository.saveAndFlush(p);
+
+        } catch (RuntimeException e) {
+            deleteStoredImage(fresh.key(), fresh.publicId());
+            throw e;
+        }
+
+        afterCompletion(
+                () -> deleteStoredImage(oldLocalKey, oldPublicId),
+                () -> deleteStoredImage(fresh.key(), fresh.publicId())
+        );
+
+        String imageUrl = fresh.secureUrl() != null
+                ? fresh.secureUrl()
+                : "/api/profile/image";
+
+        return new ProfileImageResponse(imageUrl, fresh.contentType());
     }
-    @Transactional public void deleteImage() {
-        Profile p=profile(); String old=p.getProfileImagePath();
-        if (old == null) return;
-        p.setProfileImagePath(null); repository.saveAndFlush(p);
-        afterCompletion(() -> storage.delete(old), null);
+    @Transactional
+    public void deleteImage() {
+        Profile p = profile();
+
+        String oldLocalKey = p.getProfileImagePath();
+        String oldPublicId = p.getProfileImagePublicId();
+
+        if (oldLocalKey == null && oldPublicId == null) {
+            return;
+        }
+
+        p.clearProfileImage();
+        repository.saveAndFlush(p);
+
+        afterCompletion(
+                () -> deleteStoredImage(oldLocalKey, oldPublicId),
+                null
+        );
+    }
+    private void deleteStoredImage(String localKey, String publicId) {
+        String reference = publicId != null ? publicId : localKey;
+
+        if (reference == null || reference.isBlank()) {
+            return;
+        }
+
+        try {
+            storage.delete(reference);
+        } catch (RuntimeException e) {
+            log.warn("Profile image cleanup did not complete");
+        }
     }
     private void afterCompletion(Runnable committed, Runnable rolledBack) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) { committed.run(); return; }

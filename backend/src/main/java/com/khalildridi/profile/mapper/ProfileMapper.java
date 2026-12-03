@@ -21,9 +21,48 @@ public class ProfileMapper {
     }
 
     public PublicProfileResponse toPublic(Profile p) {
-        return new PublicProfileResponse(p.getFirstName(),p.getLastName(),p.getProfessionalTitle(),p.getBiography(),p.getEmail(),p.getPhone(),p.getLocation(),p.getProfileImagePath()==null?null:IMAGE_URL,p.getResumeUrl(),p.getGithubUrl(),p.getLinkedinUrl(),p.isAvailability(),cloudinaryProperties.getCloudName());
+        return new PublicProfileResponse(
+                p.getFirstName(),
+                p.getLastName(),
+                p.getProfessionalTitle(),
+                p.getBiography(),
+                p.getEmail(),
+                p.getPhone(),
+                p.getLocation(),
+                resolveProfileImageUrl(p),
+                p.getResumeUrl(),
+                p.getGithubUrl(),
+                p.getLinkedinUrl(),
+                p.isAvailability(),
+                cloudinaryProperties.getCloudName()
+        );
     }
+
     public AdminProfileResponse toAdmin(Profile p) {
-        return new AdminProfileResponse(p.getId(),p.getFirstName(),p.getLastName(),p.getProfessionalTitle(),p.getBiography(),p.getEmail(),p.getPhone(),p.getLocation(),p.getProfileImagePath()==null?null:IMAGE_URL,p.getResumeUrl(),p.getGithubUrl(),p.getLinkedinUrl(),p.isAvailability(),p.getCreatedAt(),p.getUpdatedAt());
+        return new AdminProfileResponse(
+                p.getId(),
+                p.getFirstName(),
+                p.getLastName(),
+                p.getProfessionalTitle(),
+                p.getBiography(),
+                p.getEmail(),
+                p.getPhone(),
+                p.getLocation(),
+                resolveProfileImageUrl(p),
+                p.getResumeUrl(),
+                p.getGithubUrl(),
+                p.getLinkedinUrl(),
+                p.isAvailability(),
+                p.getCreatedAt(),
+                p.getUpdatedAt()
+        );
+    }
+
+    private String resolveProfileImageUrl(Profile p) {
+        if (p.getProfileImageUrl() != null && !p.getProfileImageUrl().isBlank()) {
+            return p.getProfileImageUrl();
+        }
+
+        return p.getProfileImagePath() == null ? null : IMAGE_URL;
     }
 }
