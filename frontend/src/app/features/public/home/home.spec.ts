@@ -282,7 +282,14 @@ describe('Home', () => {
     }) as never);
     home.openResumePreview();
     await fixture.whenStable();
-    expect(home.resumeError()).toContain('n’a pas pu être chargé');
+    await Promise.resolve();
+    
+// Wait for the queued PDF loading callback.
+await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+await fixture.whenStable();
+
+expect(home.resumeError()).toContain('n’a pas pu être chargé');
   });
 
   it('treats a missing window as reduced motion', () => {
