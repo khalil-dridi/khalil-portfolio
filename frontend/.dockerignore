@@ -1,0 +1,13 @@
+node_modules
+dist
+.angular
+coverage
+.nyc_output
+.git
+
+*.log
+npm-debug.log*
+
+.env
+.env.*
+!.env.example
