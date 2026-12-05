@@ -5,16 +5,10 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Copy dependencies configuration
 COPY package*.json ./
-
-# Install dependencies
 RUN npm ci
 
-# Copy frontend source code
 COPY . .
-
-# Build Angular application
 RUN npm run build -- --configuration production
 
 
@@ -23,10 +17,15 @@ RUN npm run build -- --configuration production
 # =========================
 FROM nginx:alpine
 
-# Copy Angular production build
 COPY --from=builder \
     /app/dist/portfolio-frontend/browser/ \
     /usr/share/nginx/html/
+
+COPY nginx/templates/default.conf.template \
+    /etc/nginx/templates/default.conf.template
+
+ENV BACKEND_URL=http://backend:8080 \
+    NGINX_ENVSUBST_FILTER=^BACKEND_URL$
 
 EXPOSE 80
 
