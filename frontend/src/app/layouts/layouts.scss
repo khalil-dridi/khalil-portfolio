@@ -50,6 +50,8 @@ app-admin-layout { display: block; min-height: 100vh; }
 
 @media (max-width: 1100px) {
   :root { --layout-sidebar-width: 236px; }
+  .app-layout--public { --layout-sidebar-width: 226px; }
+  .app-layout--public .app-page-content { padding: clamp(26px, 3.5vw, 44px); }
   .app-sidebar { padding-inline: 18px; }
   .admin-email { max-width: 150px; }
   .app-header { gap: 16px; }
@@ -57,22 +59,33 @@ app-admin-layout { display: block; min-height: 100vh; }
 
 @media (max-width: 760px) {
   .app-layout { display: block; }
+  .app-layout--public .app-sidebar { z-index: 40; padding: 26px 19px 20px; }
   .app-sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: min(290px, calc(100vw - 54px)); height: 100dvh; transform: translateX(-102%); visibility: hidden; transition: transform .22s ease, visibility .22s ease; box-shadow: 14px 0 40px rgb(0 0 0 / 16%); }
   .drawer-open .app-sidebar { transform: translateX(0); visibility: visible; }
   .drawer-backdrop { position: fixed; inset: 0; z-index: 20; display: block; border: 0; background: rgb(7 10 17 / 56%); }
   .menu-toggle { display: grid; }
   .app-header { min-height: 76px; gap: 14px; padding: 12px 20px; }
+  .app-layout--public .app-header { min-height: 74px; padding: 11px 20px; }
   .app-page-content { min-height: calc(100vh - 76px); }
+  .app-layout--public .app-page-content { min-height: calc(100vh - 74px); padding: 28px clamp(18px, 5vw, 34px); }
+  .app-layout--public .public-waves { width: 145%; left: -22%; opacity: .35; }
   .app-layout--admin .app-header { align-items: center; }
 }
 
 @media (max-width: 560px) {
   .app-header { min-height: 70px; flex-wrap: wrap; gap: 10px 12px; padding: 12px 16px; }
+  .app-layout--public .app-header { min-height: 68px; flex-wrap: nowrap; gap: 10px; padding: 10px 14px; }
+  .app-layout--public .header-context { display: grid; }
+  .app-layout--public .context-overline { display: none; }
+  .app-layout--public .context-path { font-size: 11px; white-space: nowrap; }
   .app-header > app-theme-controls { margin-left: auto; }
   .app-layout--admin .header-actions { width: 100%; justify-content: flex-end; margin-left: 0; }
   .app-layout--admin .admin-email { margin-right: auto; }
   .app-layout--public .header-context { display: none; }
   .app-page-content { min-height: calc(100vh - 70px); padding: 24px 18px; }
+  .app-layout--public .app-page-content { min-height: calc(100vh - 68px); padding: 24px 16px; }
+  .app-layout--public .app-header > app-theme-controls { margin-left: auto; }
+  .app-layout--public .public-waves { width: 190%; left: -45%; min-height: 180px; opacity: .27; }
   .admin-email { max-width: min(45vw, 190px); }
 }
 
