@@ -26,6 +26,11 @@ server {
         proxy_read_timeout 120s;
     }
 
+    location = /assets/pdfjs/pdf.worker.min.mjs {
+        default_type application/javascript;
+        try_files $uri =404;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }
