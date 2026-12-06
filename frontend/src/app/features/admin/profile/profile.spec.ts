@@ -222,6 +222,60 @@ describe('Profile', () => {
     expect(fixture.nativeElement.querySelector('.image-preview app-profile-image img')?.getAttribute('src')).toContain('?v=');
   });
 
+  it('uploads a PDF, persists the returned URL in profile state, and exposes it publicly', () => {
+    loadProfile({ ...initialProfile, resumeUrl: null });
+    const file = new File(['pdf-content'], 'cv-khalil.pdf', { type: 'application/pdf' });
+    const input = document.createElement('input');
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    component.onResumeSelected({ target: input } as unknown as Event);
+    expect(component.selectedResume()).toBe(file);
+    component.uploadResume(input);
+
+    const request = http.expectOne('/api/admin/profile/resume');
+    expect(request.request.method).toBe('POST');
+    expect((request.request.body as FormData).get('file')).toBe(file);
+    expect(request.request.headers.has('Content-Type')).toBeFalse();
+    request.flush({ resumeUrl: 'https://res.cloudinary.com/test/raw/upload/cv.pdf', originalFilename: 'cv-khalil.pdf' });
+    fixture.detectChanges();
+
+    expect(component.profile()?.resumeUrl).toBe('https://res.cloudinary.com/test/raw/upload/cv.pdf');
+    expect(component.form.controls.resumeUrl.value).toBe(component.profile()!.resumeUrl ?? '');
+    expect(component.form.controls.resumeUrl.pristine).toBeTrue();
+    expect(component.resumeFilename()).toBe('cv-khalil.pdf');
+    expect(fixture.nativeElement.querySelector('.resume-current strong')?.textContent).toContain('cv-khalil.pdf');
+    expect(fixture.nativeElement.querySelector('.resume-heading a')?.getAttribute('href')).toBe(component.profile()?.resumeUrl);
+  });
+
+  it('rejects non-PDF and oversized CV files locally', () => {
+    loadProfile();
+    const input = document.createElement('input');
+    const invalid = new File(['text'], 'resume.txt', { type: 'text/plain' });
+    Object.defineProperty(input, 'files', { configurable: true, value: [invalid] });
+    component.onResumeSelected({ target: input } as unknown as Event);
+    expect(component.errorMessage()).toContain('fichier PDF');
+    expect(component.selectedResume()).toBeNull();
+
+    const oversized = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'resume.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { configurable: true, value: [oversized] });
+    component.onResumeSelected({ target: input } as unknown as Event);
+    expect(component.errorMessage()).toContain('10 Mio');
+    expect(component.selectedResume()).toBeNull();
+    http.expectNone('/api/admin/profile/resume');
+  });
+
+  it('keeps the saved CV URL when upload fails', () => {
+    loadProfile();
+    const oldUrl = component.profile()?.resumeUrl;
+    const file = new File(['pdf-content'], 'new.pdf', { type: 'application/pdf' });
+    const input = document.createElement('input');
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    component.onResumeSelected({ target: input } as unknown as Event);
+    component.uploadResume(input);
+    http.expectOne('/api/admin/profile/resume').flush({}, { status: 502, statusText: 'Bad Gateway' });
+    expect(component.profile()?.resumeUrl).toBe(oldUrl);
+    expect(component.errorMessage()).toContain('stockage du CV');
+  });
+
   it('supports PNG selection and preview cancellation, including an empty selection', () => {
     loadProfile();
     const createPreview = spyOn(URL, 'createObjectURL').and.returnValue('blob:png-preview');
