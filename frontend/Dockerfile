@@ -6,7 +6,7 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY . .
 RUN npm run build -- --configuration production
@@ -15,7 +15,7 @@ RUN npm run build -- --configuration production
 # =========================
 # RUNTIME STAGE
 # =========================
-FROM nginx:alpine
+FROM nginxinc/nginx-unprivileged:alpine
 
 COPY --from=builder \
     /app/dist/portfolio-frontend/browser/ \
