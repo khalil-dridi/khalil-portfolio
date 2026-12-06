@@ -56,7 +56,19 @@
           <section class="form-section" aria-labelledby="links-section-title">
             <div class="section-heading"><span class="section-icon" aria-hidden="true">03</span><div><h4 id="links-section-title">Liens professionnels</h4><p>Utilisez des adresses web complètes en HTTP ou HTTPS.</p></div></div>
             <div class="form-grid">
-              <label class="form-field full-width"><span>URL du CV</span><input type="url" formControlName="resumeUrl" maxlength="2048" placeholder="https://…" [attr.aria-invalid]="form.controls.resumeUrl.touched && form.controls.resumeUrl.invalid" aria-describedby="resume-error" />@if (form.controls.resumeUrl.touched && form.controls.resumeUrl.invalid) { <small class="field-error" id="resume-error">Entrez une URL HTTP ou HTTPS valide (2048 caractères maximum).</small> }</label>
+              <div class="resume-management full-width">
+                <div class="resume-heading"><div><strong>CV</strong><p>Importez un fichier PDF de 10 Mio maximum.</p></div>
+                  @if (profile.resumeUrl) { <a class="profile-button profile-button-secondary" [href]="profile.resumeUrl" target="_blank" rel="noopener noreferrer">Consulter le CV</a> }
+                </div>
+                <div class="resume-current" [class.resume-empty]="!profile.resumeUrl"><span class="resume-file-icon" aria-hidden="true">PDF</span><div><strong>{{ resumeFilename() }}</strong>@if (profile.resumeUrl) { <span>CV actuellement publié</span> }</div></div>
+                <label for="profile-resume-input" class="visually-hidden">Sélectionner un CV PDF</label>
+                <input id="profile-resume-input" #resumeInput class="visually-hidden" type="file" accept="application/pdf,.pdf" (change)="onResumeSelected($event)" [disabled]="uploadingResume()" />
+                @if (selectedResume(); as resume) { <p class="selected-file">{{ resume.name }} <span>{{ formatFileSize(resume.size) }}</span></p> }
+                <div class="resume-actions">
+                  <button class="profile-button profile-button-secondary" type="button" (click)="resumeInput.click()" [disabled]="uploadingResume()">{{ profile.resumeUrl ? 'Choisir un remplacement' : 'Choisir un fichier' }}</button>
+                  @if (selectedResume()) { <button class="profile-button profile-button-primary" type="button" (click)="uploadResume(resumeInput)" [disabled]="uploadingResume()">@if (uploadingResume()) { <span class="button-spinner" aria-hidden="true"></span>Import en cours… } @else if (profile.resumeUrl) { Remplacer mon CV } @else { Importer mon CV }</button> <button class="cancel-image-button" type="button" (click)="clearResumeSelection(resumeInput)" [disabled]="uploadingResume()">Annuler</button> }
+                </div>
+              </div>
               <label class="form-field"><span>GitHub</span><input type="url" formControlName="githubUrl" maxlength="2048" placeholder="https://github.com/…" [attr.aria-invalid]="form.controls.githubUrl.touched && form.controls.githubUrl.invalid" aria-describedby="github-error" />@if (form.controls.githubUrl.touched && form.controls.githubUrl.invalid) { <small class="field-error" id="github-error">Entrez une URL HTTP ou HTTPS valide.</small> }</label>
               <label class="form-field"><span>LinkedIn</span><input type="url" formControlName="linkedinUrl" maxlength="2048" placeholder="https://linkedin.com/in/…" [attr.aria-invalid]="form.controls.linkedinUrl.touched && form.controls.linkedinUrl.invalid" aria-describedby="linkedin-error" />@if (form.controls.linkedinUrl.touched && form.controls.linkedinUrl.invalid) { <small class="field-error" id="linkedin-error">Entrez une URL HTTP ou HTTPS valide.</small> }</label>
             </div>

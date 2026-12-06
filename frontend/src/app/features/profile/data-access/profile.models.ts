@@ -38,3 +38,8 @@ export interface ProfileImageResponse {
   imageUrl: string;
   contentType: string;
 }
+
+export interface ResumeUploadResponse {
+  resumeUrl: string;
+  originalFilename: string;
+}

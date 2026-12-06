@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AdminProfile,
   ProfileImageResponse,
+  ResumeUploadResponse,
   ProfileUpdateRequest,
   PublicProfile,
 } from './profile.models';
@@ -28,6 +29,12 @@ export class ProfileService {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<ProfileImageResponse>('/api/admin/profile/image', formData);
+  }
+
+  uploadResume(file: File): Observable<ResumeUploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ResumeUploadResponse>('/api/admin/profile/resume', formData);
   }
 
   deleteProfileImage(): Observable<void> {

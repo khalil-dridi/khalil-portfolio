@@ -55,6 +55,17 @@ describe('ProfileService', () => {
     request.flush({ imageUrl: '/api/profile/image', contentType: 'image/webp' });
   });
 
+  it('uploads the CV to the existing resume endpoint using the file field', () => {
+    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' });
+    service.uploadResume(file).subscribe();
+    const request = http.expectOne('/api/admin/profile/resume');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body instanceof FormData).toBeTrue();
+    expect((request.request.body as FormData).get('file')).toBe(file);
+    expect(request.request.headers.has('Content-Type')).toBeFalse();
+    request.flush({ resumeUrl: 'https://res.cloudinary.com/test/raw/upload/cv.pdf', originalFilename: 'resume.pdf' });
+  });
+
   it('deletes the profile image without a request body', () => {
     service.deleteProfileImage().subscribe();
     const request = http.expectOne('/api/admin/profile/image');

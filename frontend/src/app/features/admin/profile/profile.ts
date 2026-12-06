@@ -27,6 +27,9 @@ export class Profile implements OnDestroy {
   readonly saving = signal(false);
   readonly uploading = signal(false);
   readonly deletingImage = signal(false);
+  readonly uploadingResume = signal(false);
+  readonly selectedResume = signal<File | null>(null);
+  readonly uploadedResumeFilename = signal('');
   readonly successMessage = signal('');
   readonly errorMessage = signal('');
   readonly selectedFile = signal<File | null>(null);
@@ -174,6 +177,62 @@ export class Profile implements OnDestroy {
     });
   }
 
+  onResumeSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    this.successMessage.set('');
+    this.errorMessage.set('');
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.pdf') || (file.type && file.type.toLowerCase() !== 'application/pdf' && file.type.toLowerCase() !== 'application/x-pdf')) {
+      this.clearSelectedResume(input);
+      this.errorMessage.set('Format non pris en charge. Choisissez un fichier PDF.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      this.clearSelectedResume(input);
+      this.errorMessage.set('Ce CV dépasse la limite autorisée de 10 Mio.');
+      return;
+    }
+    this.selectedResume.set(file);
+  }
+
+  uploadResume(input: HTMLInputElement): void {
+    const file = this.selectedResume();
+    if (!file || this.uploadingResume()) return;
+
+    this.uploadingResume.set(true);
+    this.successMessage.set('');
+    this.errorMessage.set('');
+    this.profileService.uploadResume(file).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.uploadingResume.set(false)),
+    ).subscribe({
+      next: (response) => {
+        const current = this.profile();
+        if (current) this.profile.set({ ...current, resumeUrl: response.resumeUrl });
+        this.form.controls.resumeUrl.setValue(response.resumeUrl);
+        this.form.controls.resumeUrl.markAsPristine();
+        this.uploadedResumeFilename.set(response.originalFilename || file.name);
+        this.clearSelectedResume(input);
+        this.successMessage.set('Le CV a été téléversé et enregistré.');
+      },
+      error: (error: unknown) => this.errorMessage.set(profileErrorMessage(error, 'resume-upload')),
+    });
+  }
+
+  clearResumeSelection(input: HTMLInputElement): void {
+    if (!this.uploadingResume()) this.clearSelectedResume(input);
+  }
+
+  resumeFilename(): string {
+    return this.uploadedResumeFilename() || (this.profile()?.resumeUrl ? 'CV enregistré' : 'Aucun CV enregistré');
+  }
+
+  formatFileSize(size: number): string {
+    return `${(size / 1024 / 1024).toFixed(2)} Mio`;
+  }
+
   cancelImageSelection(input: HTMLInputElement): void {
     if (this.uploading() || this.deletingImage()) return;
     this.clearSelectedFile(input);
@@ -220,6 +279,11 @@ export class Profile implements OnDestroy {
     this.revokePreview();
     this.selectedFile.set(null);
     this.selectedPreview.set(null);
+    input.value = '';
+  }
+
+  private clearSelectedResume(input: HTMLInputElement): void {
+    this.selectedResume.set(null);
     input.value = '';
   }
 
