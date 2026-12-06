@@ -10,7 +10,7 @@ on:
 
 jobs:
   docker:
-    name: Build and Push Docker Images
+    name: Build, Push and Deploy Docker Images
 
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
@@ -23,14 +23,21 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
 
     steps:
+      # =========================
+      # CHECKOUT
+      # =========================
       - name: Checkout trusted main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
 
+      # =========================
+      # VERIFY CI COMMIT
+      # =========================
       - name: Verify CI commit
         id: verify
         env:
@@ -49,10 +56,16 @@ jobs:
             echo "Main changed since CI completed. Skipping publication."
           fi
 
+      # =========================
+      # DOCKER BUILDX
+      # =========================
       - name: Set up Docker Buildx
         if: steps.verify.outputs.should_publish == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # =========================
+      # GHCR LOGIN
+      # =========================
       - name: Login to GitHub Container Registry
         if: steps.verify.outputs.should_publish == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -61,6 +74,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # =========================
+      # BUILD AND PUSH FRONTEND
+      # =========================
       - name: Build and push frontend
         if: steps.verify.outputs.should_publish == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -71,6 +87,9 @@ jobs:
             ghcr.io/khalil-dridi/khalil-portfolio-frontend:latest
             ghcr.io/khalil-dridi/khalil-portfolio-frontend:${{ steps.verify.outputs.commit_sha }}
 
+      # =========================
+      # BUILD AND PUSH BACKEND
+      # =========================
       - name: Build and push backend
         if: steps.verify.outputs.should_publish == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -80,3 +99,46 @@ jobs:
           tags: |
             ghcr.io/khalil-dridi/khalil-portfolio-backend:latest
             ghcr.io/khalil-dridi/khalil-portfolio-backend:${{ steps.verify.outputs.commit_sha }}
+
+      # =========================
+      # AZURE LOGIN (OIDC)
+      # =========================
+      - name: Login to Azure with OIDC
+        if: steps.verify.outputs.should_publish == 'true'
+        uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # =========================
+      # DEPLOY BACKEND
+      # =========================
+      - name: Deploy Backend to Azure
+        if: steps.verify.outputs.should_publish == 'true'
+        env:
+          AZURE_CORE_OUTPUT: none
+        run: |
+          set -euo pipefail
+
+          az containerapp update \
+            --name ca-portfolio-backend \
+            --resource-group rg-khalil-portfolio \
+            --image ghcr.io/khalil-dridi/khalil-portfolio-backend:${{ steps.verify.outputs.commit_sha }} \
+            --output none
+
+      # =========================
+      # DEPLOY FRONTEND
+      # =========================
+      - name: Deploy Frontend to Azure
+        if: steps.verify.outputs.should_publish == 'true'
+        env:
+          AZURE_CORE_OUTPUT: none
+        run: |
+          set -euo pipefail
+
+          az containerapp update \
+            --name ca-portfolio-frontend \
+            --resource-group rg-khalil-portfolio \
+            --image ghcr.io/khalil-dridi/khalil-portfolio-frontend:${{ steps.verify.outputs.commit_sha }} \
+            --output none
