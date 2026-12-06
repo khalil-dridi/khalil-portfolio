@@ -139,6 +139,56 @@ class ProfileServiceTest {
         assertThat(p.getProfileImagePath()).isEqualTo("new.png"); assertThat(result.imageUrl()).isEqualTo("/api/profile/image");
         verify(storage,never()).delete(any());
     }
+    @Test
+    void uploadsCloudinaryProfileImageAndReturnsSecureUrl() {
+        Profile p = profile();
+
+        p.setCloudinaryProfileImage(
+                "https://res.cloudinary.com/cloud/image/upload/old.png",
+                "old/profile-123",
+                "image"
+        );
+
+        when(repository.findById(1L)).thenReturn(Optional.of(p));
+
+        when(storage.store(any())).thenReturn(new StoredImage(
+                null,
+                "image/png",
+                "https://res.cloudinary.com/cloud/image/upload/new.png",
+                "new/profile-456",
+                "image"
+        ));
+
+        when(repository.saveAndFlush(p)).thenReturn(p);
+
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            var result = service.upload(image());
+
+            assertThat(p.getProfileImagePath()).isNull();
+            assertThat(p.getProfileImageUrl())
+                    .isEqualTo("https://res.cloudinary.com/cloud/image/upload/new.png");
+            assertThat(p.getProfileImagePublicId())
+                    .isEqualTo("new/profile-456");
+            assertThat(p.getProfileImageResourceType()).isEqualTo("image");
+
+            assertThat(result.imageUrl())
+                    .isEqualTo("https://res.cloudinary.com/cloud/image/upload/new.png");
+
+            verify(storage, never()).delete("old/profile-123");
+
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(s -> s.afterCompletion(
+                            org.springframework.transaction.support.TransactionSynchronization.STATUS_COMMITTED
+                    ));
+
+            verify(storage).delete("old/profile-123");
+
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
     @Test void replacementCleansOldImageOnlyAfterSuccessfulTransactionCompletion() {
         Profile p=profile(); p.setProfileImagePath("old.jpg"); when(repository.findById(1L)).thenReturn(Optional.of(p));
         when(storage.store(any())).thenReturn(new StoredImage("new.png","image/png"));

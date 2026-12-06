@@ -22,6 +22,14 @@ public class Profile {
     @Column(length = 50) private String phone;
     @Column(length = 180) private String location;
     @Column(name = "profile_image_path", length = 255) private String profileImagePath;
+    @Column(name = "profile_image_url", length = 2048)
+    private String profileImageUrl;
+
+    @Column(name = "profile_image_public_id", length = 255)
+    private String profileImagePublicId;
+
+    @Column(name = "profile_image_resource_type", length = 20)
+    private String profileImageResourceType;
     @Column(name = "resume_url", length = 2048) private String resumeUrl;
     @Column(name = "resume_public_id", length = 255) private String resumePublicId;
     @Column(name = "resume_resource_type", length = 20) private String resumeResourceType;
@@ -47,7 +55,26 @@ public class Profile {
         if (linkedinUrl != null) this.linkedinUrl = linkedinUrl;
         if (availability != null) this.availability = availability;
     }
-    public void setProfileImagePath(String path) { this.profileImagePath = path; }
+    public void setProfileImagePath(String path) {
+        this.profileImagePath = path;
+        this.profileImageUrl = null;
+        this.profileImagePublicId = null;
+        this.profileImageResourceType = null;
+    }
+
+    public void setCloudinaryProfileImage(String url, String publicId, String resourceType) {
+        this.profileImagePath = null;
+        this.profileImageUrl = url;
+        this.profileImagePublicId = publicId;
+        this.profileImageResourceType = resourceType;
+    }
+
+    public void clearProfileImage() {
+        this.profileImagePath = null;
+        this.profileImageUrl = null;
+        this.profileImagePublicId = null;
+        this.profileImageResourceType = null;
+    }
     public void setCloudinaryResume(String url, String publicId, String resourceType, String originalFilename) {
         this.resumeUrl = url;
         this.resumePublicId = publicId;
