@@ -7,7 +7,7 @@ on:
     types:
       - completed
     branches:
-      - feature/cloudinary-profile-image
+      - main
 
 jobs:
   docker:
@@ -17,7 +17,7 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_branch == 'feature/cloudinary-profile-image'
+      github.event.workflow_run.head_branch == 'main'
 
     runs-on: ubuntu-latest
 
@@ -26,10 +26,10 @@ jobs:
       packages: write
 
     steps:
-      - name: Checkout trusted branch
+      - name: Checkout trusted main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: feature/cloudinary-profile-image
+          ref: main
           persist-credentials: false
 
       - name: Verify CI commit
@@ -47,7 +47,7 @@ jobs:
             echo "CI commit successfully verified."
           else
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
-            echo "Branch changed since CI completed. Skipping publication."
+            echo "Main changed since CI completed. Skipping publication."
           fi
 
       - name: Set up Docker Buildx
