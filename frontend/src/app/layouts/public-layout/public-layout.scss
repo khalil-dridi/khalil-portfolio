@@ -1,1 +1,43 @@
 :host { display: block; min-height: 100vh; }
+.app-layout--public {
+  --layout-sidebar-width: 250px;
+  --public-glass: color-mix(in srgb, var(--color-surface) 76%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse at 76% 7%, var(--color-primary-soft), transparent 32rem),
+    var(--color-background);
+}
+.public-atmosphere { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+.public-waves { position: absolute; left: 0; width: 100%; height: min(38vw, 420px); min-height: 220px; overflow: visible; opacity: .46; }
+.public-waves path { fill: none; stroke: var(--color-primary); stroke-width: 1.05; vector-effect: non-scaling-stroke; opacity: .29; filter: drop-shadow(0 0 5px var(--color-primary-shadow)); animation: wave-drift 28s ease-in-out infinite alternate; }
+.public-waves path:nth-child(even) { opacity: .2; animation-duration: 34s; animation-direction: alternate-reverse; }
+.public-waves--top { top: 0; }
+.public-waves--bottom { bottom: 0; transform: rotate(180deg); opacity: .34; }
+.public-waves--bottom path { animation-delay: -13s; }
+@keyframes wave-drift { from { transform: translateX(-1.2%) translateY(-3px); } to { transform: translateX(1.2%) translateY(4px); } }
+.app-layout--public .app-sidebar { padding: 28px 18px 20px; border-color: color-mix(in srgb, var(--color-border) 76%, transparent); background: color-mix(in srgb, var(--color-sidebar) 88%, transparent); backdrop-filter: blur(22px); }
+.app-layout--public .app-brand { gap: 13px; }
+.app-layout--public .app-brand-mark { width: 46px; height: 46px; border: 1px solid color-mix(in srgb, var(--color-primary) 50%, var(--color-border)); border-radius: 15px 5px 15px 5px; background: linear-gradient(145deg, var(--color-primary-soft), transparent 75%); box-shadow: 0 8px 24px var(--color-primary-shadow); font-size: 26px; }
+.app-layout--public .app-brand-name { font-size: 16px; letter-spacing: -.045em; }
+.app-layout--public .app-brand-name span { color: var(--color-primary); font-size: 10px; letter-spacing: .16em; }
+.sidebar-intro { margin-top: clamp(36px, 8vh, 72px); }
+.app-layout--public .sidebar-section-label { display: block; margin: 10px 0 13px 11px; font-size: 10px; letter-spacing: .15em; }
+.sidebar-kicker { display: block; margin: 0 0 14px 11px; color: var(--color-primary); font-size: 9px; font-weight: 800; letter-spacing: .2em; }
+.app-layout--public .app-nav { gap: 5px; }
+.app-layout--public .app-nav-link { min-height: 46px; gap: 12px; padding-inline: 12px; border-radius: 11px; font-size: 13px; }
+.app-layout--public .app-nav-link.active { box-shadow: inset 0 0 22px color-mix(in srgb, var(--color-primary-soft) 70%, transparent); }
+.app-layout--public .app-nav-link.active::before { top: 11px; bottom: 11px; left: -1px; width: 2px; box-shadow: 0 0 12px var(--color-primary-shadow); }
+.app-layout--public .app-sidebar-footer { padding: 17px 8px 0; font-size: 11px; }
+.app-layout--public .app-sidebar-footer small { font-size: 10px; }
+.app-layout--public .app-main-column { position: relative; z-index: 0; }
+.app-layout--public .app-header { min-height: 82px; padding-inline: clamp(24px, 4vw, 58px); border-color: color-mix(in srgb, var(--color-border) 78%, transparent); background: color-mix(in srgb, var(--color-background) 74%, transparent); backdrop-filter: blur(22px) saturate(140%); }
+.app-layout--public .header-context { display: grid; gap: 4px; }
+.app-layout--public .context-overline { color: var(--color-primary); font-size: 9px; font-weight: 800; letter-spacing: .19em; }
+.app-layout--public .context-path { color: var(--color-text-secondary); font-size: 12px; font-weight: 550; }
+.app-layout--public .context-path i { margin: 0 8px; color: var(--color-primary); font-style: normal; }
+.app-layout--public .app-page-content { position: relative; z-index: 1; width: min(100%, 1480px); min-height: calc(100vh - 82px); padding: clamp(28px, 4.2vw, 64px); }
+.app-layout--public .menu-toggle { border-radius: 12px; background: var(--public-glass); backdrop-filter: blur(12px); }
+.app-layout--public .drawer-backdrop { backdrop-filter: blur(4px); }
+.app-layout--public :where(a, button):focus-visible { outline-offset: 4px; }

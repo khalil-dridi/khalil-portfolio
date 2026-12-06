@@ -1,4 +1,20 @@
 <div class="app-layout app-layout--public" [class.drawer-open]="menuOpen">
+  <div class="public-atmosphere" aria-hidden="true">
+    <svg class="public-waves public-waves--top" viewBox="0 0 1600 420" preserveAspectRatio="none">
+      <path d="M-80 125C180 35 345 220 620 138S1050 30 1280 115s330 112 470 24" />
+      <path d="M-80 157C180 67 345 252 620 170s430-108 660-23 330 112 470 24" />
+      <path d="M-80 189C180 99 345 284 620 202s430-108 660-23 330 112 470 24" />
+      <path d="M-80 221C180 131 345 316 620 234s430-108 660-23 330 112 470 24" />
+      <path d="M-80 253C180 163 345 348 620 266s430-108 660-23 330 112 470 24" />
+    </svg>
+    <svg class="public-waves public-waves--bottom" viewBox="0 0 1600 420" preserveAspectRatio="none">
+      <path d="M-80 285C170 350 365 170 620 260s390 115 640 20 360-62 550 18" />
+      <path d="M-80 317C170 382 365 202 620 292s390 115 640 20 360-62 550 18" />
+      <path d="M-80 349C170 414 365 234 620 324s390 115 640 20 360-62 550 18" />
+      <path d="M-80 381C170 446 365 266 620 356s390 115 640 20 360-62 550 18" />
+      <path d="M-80 413C170 478 365 298 620 388s390 115 640 20 360-62 550 18" />
+    </svg>
+  </div>
   @if (menuOpen) {
     <button class="drawer-backdrop" type="button" aria-label="Fermer le menu" (click)="closeMenu()"></button>
   }
@@ -9,7 +25,10 @@
       <span class="app-brand-name">Khalil<span>Portfolio</span></span>
     </a>
 
-    <p class="sidebar-section-label">Navigation</p>
+    <div class="sidebar-intro">
+      <span class="sidebar-kicker">DESIGN & ENGINEERING</span>
+      <span class="sidebar-section-label">Navigation</span>
+    </div>
     <nav class="app-nav" id="public-navigation">
       <a class="app-nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span>
@@ -40,7 +59,7 @@
       <button class="menu-toggle" type="button" (click)="menuOpen = !menuOpen" [attr.aria-expanded]="menuOpen" aria-controls="public-navigation" [attr.aria-label]="menuOpen ? 'Fermer la navigation' : 'Ouvrir la navigation'">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
-      <p class="header-context">Khalil Dridi <span>/</span> Portfolio</p>
+      <div class="header-context"><span class="context-overline">ESPACE PERSONNEL</span><span class="context-path">Khalil Dridi <i>/</i> Portfolio</span></div>
       <app-theme-controls />
     </header>
 
