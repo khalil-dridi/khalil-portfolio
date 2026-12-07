@@ -6,8 +6,32 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <style>
+    #startup-splash{--splash-accent:var(--color-primary,#f21d27);position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:var(--color-background,#fbfaff);color:var(--color-text,#111827);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .55s ease,visibility .55s ease}
+    #startup-splash[data-theme="dark"]{background:#141720;color:#f5f6fb}#startup-splash[data-theme="light"]{background:#fbfaff;color:#111827}
+    #startup-splash[data-accent="orange"]{--splash-accent:#f47a00}#startup-splash[data-accent="green"]{--splash-accent:#08a894}#startup-splash[data-accent="blue"]{--splash-accent:#155bd5}#startup-splash[data-accent="pink"]{--splash-accent:#e719b9}
+    #startup-splash:before{content:"";position:absolute;width:min(72vw,620px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--splash-accent) 0,transparent 68%);opacity:.09;filter:blur(12px);animation:splash-breathe 4s ease-in-out infinite}
+    .startup-card{position:relative;display:flex;flex-direction:column;align-items:center;width:min(90vw,460px);text-align:center}.startup-mark{width:172px;height:172px;margin-bottom:30px;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--splash-accent) 28%,transparent))}
+    .startup-ring{fill:none;stroke:var(--splash-accent);stroke-width:1;opacity:.36;transform-origin:60px 60px;animation:splash-rotate 18s linear infinite}.startup-ring.inner{stroke-dasharray:3 7;opacity:.6;animation-direction:reverse;animation-duration:13s}.startup-k{fill:none;stroke:var(--splash-accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:90;stroke-dashoffset:90;animation:splash-draw 1.35s cubic-bezier(.6,0,.25,1) .2s forwards}
+    .startup-spark{fill:var(--splash-accent);animation:splash-twinkle 2.4s ease-in-out infinite}.startup-name{margin:0;font-size:clamp(1.15rem,4vw,1.5rem);font-weight:650;letter-spacing:.25em}.startup-role{margin:12px 0 36px;color:var(--splash-accent);font-size:.69rem;font-weight:600;letter-spacing:.2em}.startup-status{width:min(100%,260px);font-size:.72rem;color:color-mix(in srgb,currentColor 68%,transparent)}.startup-track{height:2px;margin:12px 0 11px;overflow:hidden;background:color-mix(in srgb,currentColor 13%,transparent)}.startup-track:after{content:"";display:block;width:38%;height:100%;background:var(--splash-accent);box-shadow:0 0 14px var(--splash-accent);animation:splash-progress 1.5s ease-in-out infinite}.startup-error{display:none;margin-top:16px;color:inherit}.startup-retry{border:1px solid var(--splash-accent);border-radius:5px;background:transparent;color:inherit;padding:9px 14px;cursor:pointer}
+    #startup-splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}#startup-splash.is-error .startup-error{display:block}#startup-splash.is-error .startup-track{display:none}
+    @keyframes splash-draw{to{stroke-dashoffset:0}}@keyframes splash-rotate{to{transform:rotate(360deg)}}@keyframes splash-progress{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}@keyframes splash-breathe{50%{transform:scale(1.12);opacity:.14}}@keyframes splash-twinkle{50%{opacity:.2;transform:scale(.65)}}
+    @media(max-width:480px){.startup-mark{width:145px;height:145px;margin-bottom:24px}.startup-role{font-size:.61rem;letter-spacing:.14em;margin-bottom:30px}}
+    @media(prefers-reduced-motion:reduce){#startup-splash *,#startup-splash:before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.startup-k{stroke-dashoffset:0}}
+  </style>
 </head>
 <body>
+  <div id="startup-splash" role="status" aria-live="polite" aria-label="Préparation du portfolio">
+    <div class="startup-card">
+      <svg class="startup-mark" viewBox="0 0 120 120" aria-hidden="true"><circle class="startup-ring" cx="60" cy="60" r="48"/><circle class="startup-ring inner" cx="60" cy="60" r="39"/><path class="startup-k" d="M47 31v58M75 32 49 59l29 30"/><circle class="startup-spark" cx="60" cy="8" r="1.7"/><circle class="startup-spark" cx="106" cy="78" r="1.3"/><circle class="startup-spark" cx="18" cy="39" r="1.2"/></svg>
+      <p class="startup-name">KHALIL DRIDI</p><p class="startup-role">SOFTWARE ARCHITECTURE ENGINEER</p>
+      <div class="startup-status"><span id="startup-message">Initializing application...</span><div class="startup-track" aria-hidden="true"></div></div>
+      <div class="startup-error"><p id="startup-error-message">The application could not start.</p><button class="startup-retry" type="button" onclick="location.reload()">Retry</button></div>
+    </div>
+  </div>
   <app-root></app-root>
+  <script>
+    (function(){try{var s=document.getElementById('startup-splash'),r=document.documentElement;s.dataset.theme=localStorage.getItem('portfolio-theme')||'light';s.dataset.accent=localStorage.getItem('portfolio-accent')||'red';r.dataset.theme=s.dataset.theme;r.dataset.accent=s.dataset.accent}catch(_){}})();
+  </script>
 </body>
 </html>

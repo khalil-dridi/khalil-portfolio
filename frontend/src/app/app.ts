@@ -1,6 +1,7 @@
 import { Component, HostListener, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
+import { StartupSplashService } from './core/startup/startup-splash.service';
 
 @Component({
   selector: 'app-root',
@@ -11,6 +12,7 @@ import { AuthService } from './core/auth/auth.service';
 export class App {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly startupSplash = inject(StartupSplashService);
 
   @HostListener('window:pageshow', ['$event'])
   onPageShow(event: PageTransitionEvent): void {

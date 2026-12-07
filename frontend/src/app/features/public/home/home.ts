@@ -8,6 +8,7 @@ import { profileErrorMessage } from '../../profile/data-access/profile-error';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
 import { PdfJsAdapter } from './pdfjs.adapter';
+import { StartupSplashService } from '../../../core/startup/startup-splash.service';
 
 const RESUME_ORIGIN = 'https://res.cloudinary.com';
 const RESUME_PATH = /^\/([^/]+)\/raw\/upload\/(?:v\d+\/)?khalil-portfolio\/profile\/cv\/cv-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.pdf$/i;
@@ -22,6 +23,7 @@ export class Home {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly pdfJs = inject(PdfJsAdapter);
+  private readonly startupSplash = inject(StartupSplashService);
   readonly profile = signal<PublicProfile | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
@@ -50,7 +52,10 @@ export class Home {
     this.imageVersion.set(this.lastImageVersion);
     this.profileService.getPublicProfile().pipe(
       takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.loading.set(false)),
+      finalize(() => {
+        this.loading.set(false);
+        this.startupSplash.homeProfileSettled();
+      }),
     ).subscribe({
       next: (profile) => this.profile.set(profile),
       error: (error: unknown) => this.errorMessage.set(profileErrorMessage(error, 'read')),
