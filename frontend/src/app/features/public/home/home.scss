@@ -28,14 +28,21 @@
 .resume-preview-trigger { cursor: pointer; }
 .resume-preview-trigger svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .resume-preview-trigger:hover svg { transform: scale(1.08); }
-.resume-modal-backdrop { position: fixed; z-index: 99999; inset: 0; display: grid; place-items: center; padding: clamp(12px, 3vw, 32px); background: rgb(9 13 24 / 76%); backdrop-filter: blur(12px); animation: resume-backdrop-in .2s ease both; }
-.resume-modal { width: min(94vw, 1500px); height: min(92vh, 1000px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-border)); border-radius: 20px; background: var(--color-surface); box-shadow: 0 30px 100px rgb(0 0 0 / 38%), 0 0 0 1px rgb(255 255 255 / 5%); animation: resume-modal-in .28s cubic-bezier(.2,.8,.2,1) both; }
+.resume-modal-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; display: grid; place-items: center; margin: 0; padding: clamp(12px, 3vw, 32px); overflow: hidden; border: 0; background: transparent; color: var(--color-text); }
+.resume-modal-dialog:not([open]) { display: none; }
+.resume-modal-dialog[open] { animation: resume-backdrop-in .22s ease both; }
+.resume-modal-dialog::backdrop { background: rgb(9 13 24 / 80%); backdrop-filter: blur(12px); animation: resume-backdrop-in .22s ease both; }
+.resume-modal-dialog.is-closing { animation: resume-backdrop-out .24s ease both; }
+.resume-modal-dialog.is-closing::backdrop { animation: resume-backdrop-out .24s ease both; }
+.resume-modal { width: min(94vw, 1500px); height: min(92vh, 1000px); height: min(92dvh, 1000px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, var(--color-primary) 24%, var(--color-border)); border-radius: 20px; background: var(--color-surface); box-shadow: 0 30px 100px rgb(0 0 0 / 38%), 0 0 0 1px rgb(255 255 255 / 5%); animation: resume-modal-in .28s cubic-bezier(.2,.8,.2,1) both; }
+.resume-modal-dialog.is-closing .resume-modal { animation: resume-modal-out .24s ease both; }
 .resume-modal-header { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 20px 14px 24px; border-bottom: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-surface) 92%, var(--color-primary-soft)); }
 .resume-modal-header h2 { margin: 3px 0 0; color: var(--color-text); font-size: 17px; letter-spacing: -.025em; }
 .resume-modal-eyebrow { margin: 0; color: var(--color-primary); font-size: 9px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .resume-modal-footer { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border-top: 1px solid var(--color-border); background: var(--color-surface); }
 .resume-page-controls { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text-muted); font-size: 12px; font-weight: 650; }
-.resume-page-button { width: 34px; height: 34px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); font-size: 22px; line-height: 1; cursor: pointer; }
+.resume-zoom-controls { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-muted); font-size: 12px; font-weight: 650; }
+.resume-page-button { width: 42px; height: 42px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); font-size: 22px; line-height: 1; cursor: pointer; }
 .resume-page-button:disabled { opacity: .45; cursor: not-allowed; }
 .resume-download-link { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 20px; border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--color-border)); border-radius: 10px; background: var(--color-primary); color: #fff; font-size: 12px; font-weight: 750; text-decoration: none; transition: color .2s ease, border-color .2s ease, background .2s ease, transform .2s ease; }
 .resume-download-link:hover { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary); }
@@ -43,9 +50,20 @@
 .resume-close { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: border-color .2s ease, color .2s ease, background .2s ease; }
 .resume-close:hover { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary); }
 .resume-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; }
-.resume-document-frame { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; padding: 16px; background: #e9edf2; }
-.resume-pdf-canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; box-shadow: 0 4px 22px rgb(15 23 42 / 16%); }
-.resume-preview-state { margin: 16px auto; color: var(--color-text-muted); text-align: center; }
+.resume-document-frame { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: #11151d; scrollbar-gutter: stable; }
+.resume-pages { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 100%; min-height: 100%; }
+.resume-page { display: grid; place-items: center; width: fit-content; min-width: min(100%, 280px); min-height: 220px; margin-inline: auto; overflow: hidden; background: #1b202b; transition: background .25s ease; }
+.resume-page:before { content: 'Loading page…'; color: #a4adbd; font-size: 12px; }
+.resume-page.is-rendered { background: transparent; }
+.resume-page.is-rendered:before { display: none; }
+.resume-pdf-canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; box-shadow: 0 4px 22px rgb(0 0 0 / 32%); opacity: 0; transition: opacity .28s ease; }
+.resume-page.is-rendered .resume-pdf-canvas { opacity: 1; }
+.resume-loader { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #11151d; color: #f4f6fb; font-size: 13px; letter-spacing: .035em; transition: opacity .3s ease, visibility .3s ease; }
+.resume-loader-mark { width: 48px; height: 48px; border: 2px solid rgb(255 255 255 / 12%); border-top-color: var(--color-primary); border-right-color: var(--color-primary); border-radius: 50%; box-shadow: 0 0 22px var(--color-primary-shadow); animation: resume-loader-spin .9s linear infinite; }
+.resume-preview-error { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px; background: rgb(17 21 29 / 96%); color: #f4f6fb; text-align: center; }
+.resume-preview-error p { max-width: 420px; margin: 0; }
+.resume-retry-button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: var(--color-primary); color: white; font-weight: 700; cursor: pointer; }
+.resume-preview-error ~ .resume-loader { visibility: hidden; opacity: 0; }
 .hero-socials { display: flex; align-items: center; gap: 10px; }
 .social-icon-button { width: 60px; height: 60px; flex: 0 0 60px; display: inline-grid; place-items: center; border: 1px solid color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); border-radius: 50%; background: color-mix(in srgb, var(--color-surface) 78%, transparent); color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary-soft); backdrop-filter: blur(12px); transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease; }
 .social-icon-button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
@@ -78,9 +96,12 @@
 @keyframes wave-drift { from { transform: translateX(-2%) translateY(4px); } to { transform: translateX(2%) translateY(-5px); } }
 @keyframes resume-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes resume-modal-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes resume-backdrop-out { to { opacity: 0; } }
+@keyframes resume-modal-out { to { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes resume-loader-spin { to { transform: rotate(360deg); } }
 @media (max-width: 850px) { .home-page { min-height: auto; } .home-hero { grid-template-columns: minmax(0, 1fr) minmax(220px, .72fr); gap: 28px; padding-inline: 12px; } .hero-visual { padding: 14px; } .location-chip { right: -4px; } }
 @media (max-width: 640px) { .home-hero { grid-template-columns: 1fr; gap: 28px; padding: 12px 0 36px; } .hero-copy h1 { font-size: clamp(43px, 12vw, 62px); } .hero-visual { grid-row: 1; width: min(68%, 290px); } .hero-copy { grid-row: 2; } .hero-actions { flex-wrap: nowrap; gap: 9px; } .button { min-height: 45px; padding-inline: 15px; font-size: 12px; } .social-icon-button { width: 56px; height: 56px; flex-basis: 56px; } .location-chip { right: -17px; bottom: 31px; } .home-ambience { inset-inline: -35%; } }
 @media (max-width: 390px) { .hero-visual { width: min(72%, 270px); } .hero-actions { align-items: center; flex-direction: row; gap: 7px; } .hero-actions > .button { width: auto; min-width: 0; flex: 1 1 auto; padding-inline: 10px; white-space: nowrap; } .hero-socials { gap: 7px; } .social-icon-button { width: 50px; height: 50px; flex-basis: 50px; } .social-icon-button svg { width: 21px; height: 21px; } }
-@media (max-width: 600px) { .resume-modal-backdrop { padding: 0; } .resume-modal { width: 100%; height: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; } .resume-modal-header { min-height: 68px; padding: 12px 16px; } .resume-modal-footer { min-height: 64px; padding: 9px 14px max(9px, env(safe-area-inset-bottom)); } .resume-download-link { width: auto; min-height: 42px; padding: 0 12px; } .resume-page-controls { gap: 6px; } }
-@media (prefers-reduced-motion: reduce) { .home-page *, .home-page *::before, .home-page *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .portrait-orbit { rotate: 0deg !important; } }
+@media (max-width: 600px) { .resume-modal-dialog { padding: 0; } .resume-modal { width: 100%; height: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; } .resume-modal-header { min-height: 68px; padding: 12px 16px; } .resume-modal-footer { min-height: 0; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; row-gap: 7px; padding: 9px 14px max(9px, env(safe-area-inset-bottom)); } .resume-download-link { grid-column: 1 / -1; width: 100%; min-height: 46px; padding: 0 12px; } .resume-page-controls { gap: 6px; } .resume-page-button { width: 46px; height: 46px; } .resume-document-frame { padding: 10px; } }
+@media (prefers-reduced-motion: reduce) { .home-page *, .home-page *::before, .home-page *::after, .resume-modal-dialog, .resume-modal-dialog::backdrop, .resume-modal, .resume-loader-mark { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .portrait-orbit { rotate: 0deg !important; } }
 }

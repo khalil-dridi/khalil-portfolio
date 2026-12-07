@@ -1,13 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, ViewChild, inject, signal } from '@angular/core';
-import { type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { profileErrorMessage } from '../../profile/data-access/profile-error';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
-import { PdfJsAdapter } from './pdfjs.adapter';
+import { ResumePdfViewerService } from './resume-pdf-viewer.service';
 import { StartupSplashService } from '../../../core/startup/startup-splash.service';
 
 const RESUME_ORIGIN = 'https://res.cloudinary.com';
@@ -16,33 +15,49 @@ const RESUME_PATH = /^\/([^/]+)\/raw\/upload\/(?:v\d+\/)?khalil-portfolio\/profi
 @Component({
   selector: 'app-home',
   imports: [ProfileImage],
+  providers: [ResumePdfViewerService],
   templateUrl: './home.html',
 })
 export class Home {
   private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  private readonly pdfJs = inject(PdfJsAdapter);
+  readonly resumeReader = inject(ResumePdfViewerService);
   private readonly startupSplash = inject(StartupSplashService);
   readonly profile = signal<PublicProfile | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
   readonly imageVersion = signal<number | null>(null);
   readonly resumePreviewOpen = signal(false);
-  readonly resumeLoading = signal(false);
-  readonly resumeError = signal('');
-  readonly resumePage = signal(1);
-  readonly resumePageCount = signal(0);
-  @ViewChild('resumeCanvas') private resumeCanvas?: ElementRef<HTMLCanvasElement>;
-  private resumeDocument: PDFDocumentProxy | null = null;
-  private resumeLoadingTask: PDFDocumentLoadingTask | null = null;
-  private resumeRenderTask: RenderTask | null = null;
-  private resumeRequestId = 0;
+  readonly resumeDocumentUrl = signal('');
+  readonly resumeDocumentName = signal('Curriculum vitæ');
+  readonly resumeLoading = this.resumeReader.loading;
+  readonly resumeError = this.resumeReader.error;
+  readonly resumePage = this.resumeReader.page;
+  readonly resumePageCount = this.resumeReader.pageCount;
+  readonly resumeRendered = this.resumeReader.rendered;
+  readonly resumeRetrying = this.resumeReader.retrying;
+  readonly resumeZoom = this.resumeReader.zoom;
+  @ViewChild('resumeDialog') private set resumeDialogRef(ref: ElementRef<HTMLDialogElement> | undefined) {
+    if (!ref || !this.resumePreviewOpen() || ref.nativeElement.open) return;
+    queueMicrotask(() => {
+      if (!this.resumePreviewOpen() || !ref.nativeElement.isConnected) return;
+      if (!ref.nativeElement.open) ref.nativeElement.showModal();
+      ref.nativeElement.querySelector<HTMLButtonElement>('.resume-close')?.focus();
+      const frame = this.resumeFrame?.nativeElement;
+      const pages = this.resumePagesHost?.nativeElement;
+      if (frame && pages) this.resumeReader.start(this.resumeDocumentUrl(), frame, pages);
+    });
+  }
+  @ViewChild('resumeDocumentFrame') private resumeFrame?: ElementRef<HTMLElement>;
+  @ViewChild('resumePages') private resumePagesHost?: ElementRef<HTMLElement>;
   private previousBodyOverflow = '';
+  private returnFocusTo: HTMLElement | null = null;
   private lastImageVersion = 0;
 
   constructor() {
     this.loadProfile();
+    this.destroyRef.onDestroy(() => { this.document.body.style.overflow = this.previousBodyOverflow; });
   }
 
   loadProfile(): void {
@@ -71,38 +86,52 @@ export class Home {
     return name ? `Photo de ${name}` : 'Photo de profil';
   }
 
-  openResumePreview(): void {
-    this.resumeRequestId++;
+  openResumePreview(profile = this.profile()): void {
+    if (this.resumePreviewOpen()) return;
+    this.returnFocusTo = this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
     this.previousBodyOverflow = this.document.body.style.overflow;
+    this.resumeDocumentUrl.set(this.validatedResumeUrl(profile?.resumeUrl ?? null, profile?.cloudinaryCloudName) ?? '');
+    const name = profile ? this.fullName(profile) : '';
+    this.resumeDocumentName.set(name ? `${name} — CV` : 'Curriculum vitæ');
     this.resumePreviewOpen.set(true);
-    this.resumeLoading.set(true);
-    this.resumeError.set('');
-    this.resumePage.set(1);
-    this.resumePageCount.set(0);
     this.document.body.style.overflow = 'hidden';
-    queueMicrotask(() => {
-      this.document.querySelector<HTMLButtonElement>('.resume-close')?.focus();
-      void this.loadResumeDocument();
-    });
   }
 
   closeResumePreview(): void {
-    this.resumeRequestId++;
-    this.resumePreviewOpen.set(false);
-    this.document.body.style.overflow = this.previousBodyOverflow;
-    this.resumeRenderTask?.cancel();
-    this.resumeRenderTask = null;
-    void this.resumeLoadingTask?.destroy();
-    this.resumeLoadingTask = null;
-    void this.resumeDocument?.destroy();
-    this.resumeDocument = null;
-    queueMicrotask(() => this.document.querySelector<HTMLButtonElement>('.resume-preview-trigger')?.focus());
+    if (!this.resumePreviewOpen() || this.resumeClosing()) return;
+    this.resumeClosing.set(true);
+    const cleanup = this.resumeReader.dispose();
+    const dialog = this.document.querySelector<HTMLDialogElement>('.resume-modal-dialog');
+    dialog?.classList.add('is-closing');
+    const reducedMotion = this.prefersReducedMotion();
+    window.setTimeout(async () => {
+      await cleanup;
+      if (dialog?.open) dialog.close();
+      this.resumePreviewOpen.set(false);
+      this.resumeClosing.set(false);
+      this.document.body.style.overflow = this.previousBodyOverflow;
+      this.returnFocusTo?.focus();
+      this.returnFocusTo = null;
+    }, reducedMotion ? 0 : 240);
   }
 
-  @HostListener('document:keydown.escape')
-  onPreviewKeydown(): void {
-    if (this.resumePreviewOpen()) this.closeResumePreview();
+  readonly resumeClosing = signal(false);
+
+  onDialogCancel(event: Event): void {
+    event.preventDefault();
+    this.closeResumePreview();
   }
+
+  onDialogClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.closeResumePreview();
+  }
+
+  retryResumePreview(): void { void this.resumeReader.retry(); }
+  showResumePage(pageNumber: number): Promise<void> { return this.resumeReader.showPage(pageNumber); }
+  setResumeZoom(delta: number): void { this.resumeReader.setZoom(delta); }
+
+  @HostListener('document:keydown.escape')
+  onPreviewKeydown(): void { if (this.resumePreviewOpen()) this.closeResumePreview(); }
 
   validatedResumeUrl(url: string | null, cloudName: string | null | undefined): string | null {
     if (!url || !cloudName || !/^[a-z\d_-]+$/i.test(cloudName)) return null;
@@ -114,74 +143,6 @@ export class Home {
       return parsed.href;
     } catch {
       return null;
-    }
-  }
-
-  async showResumePage(pageNumber: number): Promise<void> {
-    if (!this.resumeDocument || pageNumber < 1 || pageNumber > this.resumePageCount()) return;
-    this.resumePage.set(pageNumber);
-    const canvas = this.resumeCanvas?.nativeElement;
-    const context = canvas?.getContext('2d');
-    if (!canvas || !context) {
-      this.resumeError.set('Impossible d’afficher l’aperçu du CV.');
-      return;
-    }
-
-    this.resumeRenderTask?.cancel();
-    const page = await this.resumeDocument.getPage(pageNumber);
-    const baseViewport = page.getViewport({ scale: 1 });
-    const availableWidth = canvas.parentElement?.clientWidth || baseViewport.width;
-    const scale = Math.min(1.5, availableWidth / baseViewport.width);
-    const viewport = page.getViewport({ scale });
-    const pixelRatio = this.document.defaultView?.devicePixelRatio || 1;
-    canvas.width = Math.floor(viewport.width * pixelRatio);
-    canvas.height = Math.floor(viewport.height * pixelRatio);
-    canvas.style.width = `${Math.floor(viewport.width)}px`;
-    canvas.style.height = `${Math.floor(viewport.height)}px`;
-    this.resumeRenderTask = page.render({
-      canvas,
-      canvasContext: context,
-      viewport,
-      transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0],
-    });
-    try {
-      await this.resumeRenderTask.promise;
-    } catch (error: unknown) {
-      if (!(error instanceof Error && error.name === 'RenderingCancelledException')) {
-        this.resumeError.set('Impossible d’afficher l’aperçu du CV.');
-      }
-    }
-  }
-
-  private async loadResumeDocument(): Promise<void> {
-    const requestId = this.resumeRequestId;
-    const profile = this.profile();
-    const url = this.validatedResumeUrl(profile?.resumeUrl ?? null, profile?.cloudinaryCloudName);
-    if (!url) {
-      this.resumeLoading.set(false);
-      this.resumeError.set('Le lien du CV n’est pas valide.');
-      return;
-    }
-
-    try {
-      this.pdfJs.configureWorker(new URL('assets/pdfjs/pdf.worker.min.mjs', this.document.baseURI).toString());
-      const documentTask = this.pdfJs.getDocument({ url, isEvalSupported: false, enableXfa: false });
-      this.resumeLoadingTask = documentTask;
-      const pdf = await documentTask.promise;
-      if (!this.resumePreviewOpen() || this.resumeRequestId !== requestId || this.resumeLoadingTask !== documentTask) {
-        await pdf.destroy();
-        return;
-      }
-      this.resumeLoadingTask = null;
-      this.resumeDocument = pdf;
-      this.resumePageCount.set(pdf.numPages);
-      await this.showResumePage(1);
-    } catch {
-      if (this.resumePreviewOpen() && this.resumeRequestId === requestId) {
-        this.resumeError.set('Le CV n’a pas pu être chargé. Vérifiez votre connexion puis réessayez.');
-      }
-    } finally {
-      if (this.resumeRequestId === requestId) this.resumeLoading.set(false);
     }
   }
 

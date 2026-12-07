@@ -25,7 +25,7 @@
 
         <div class="hero-actions hero-reveal">
           @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName)) {
-            <button class="button button-secondary resume-preview-trigger" type="button" (click)="openResumePreview()">
+            <button class="button button-secondary resume-preview-trigger" type="button" (click)="openResumePreview(profile)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
               <span>Inspecter le CV</span>
             </button>
@@ -60,29 +60,38 @@
 </section>
 @if (resumePreviewOpen()) {
   @if (profile(); as profile) {
-  <div class="resume-modal-backdrop" (click)="closeResumePreview()">
-    <section class="resume-modal" role="dialog" aria-modal="true" aria-labelledby="resume-modal-title" (click)="$event.stopPropagation()">
+  <dialog #resumeDialog class="resume-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="resume-modal-title" (click)="onDialogClick($event)" (cancel)="onDialogCancel($event)">
+    <section class="resume-modal">
       <header class="resume-modal-header">
-        <div><p class="resume-modal-eyebrow">Document professionnel</p><h2 id="resume-modal-title">Curriculum vitæ</h2></div>
+        <div><p class="resume-modal-eyebrow">Document professionnel</p><h2 id="resume-modal-title">{{ resumeDocumentName() }}</h2></div>
         <button class="resume-close" type="button" aria-label="Fermer l’aperçu du CV" (click)="closeResumePreview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
-      @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName); as resumeUrl) {
-        <div class="resume-document-frame" aria-live="polite">
-          @if (resumeLoading()) { <p class="resume-preview-state" role="status">Chargement du CV…</p> }
-          @if (resumeError()) { <p class="resume-preview-state" role="alert">{{ resumeError() }}</p> }
-          <canvas #resumeCanvas class="resume-pdf-canvas" aria-label="Page {{ resumePage() }} du CV"></canvas>
+      <div #resumeDocumentFrame class="resume-document-frame" aria-live="polite">
+        <div #resumePages class="resume-pages"></div>
+        @if (resumeLoading() && !resumeRendered()) {
+          <div class="resume-loader" role="status" aria-live="polite"><span class="resume-loader-mark" aria-hidden="true"></span><span>Loading your resume...</span></div>
+        }
+        @if (resumeError()) {
+          <div class="resume-preview-error" role="alert"><p>{{ resumeError() }}</p><button class="resume-retry-button" type="button" (click)="retryResumePreview()">Réessayer</button></div>
+        }
+      </div>
+      <footer class="resume-modal-footer">
+        <div class="resume-page-controls" aria-label="Navigation dans le CV">
+          <button type="button" class="resume-page-button" [disabled]="resumePage() <= 1 || !resumeRendered()" (click)="showResumePage(resumePage() - 1)" aria-label="Page précédente">‹</button>
+          <span>{{ resumePageCount() ? 'Page ' + resumePage() + ' / ' + resumePageCount() : 'Chargement des pages…' }}</span>
+          <button type="button" class="resume-page-button" [disabled]="!resumePageCount() || resumePage() >= resumePageCount() || !resumeRendered()" (click)="showResumePage(resumePage() + 1)" aria-label="Page suivante">›</button>
         </div>
-        <footer class="resume-modal-footer">
-          <div class="resume-page-controls" aria-label="Navigation dans le CV">
-            <button type="button" class="resume-page-button" [disabled]="resumePage() <= 1 || resumeLoading()" (click)="showResumePage(resumePage() - 1)" aria-label="Page précédente">‹</button>
-            <span>Page {{ resumePage() }} / {{ resumePageCount() }}</span>
-            <button type="button" class="resume-page-button" [disabled]="resumePage() >= resumePageCount() || resumeLoading()" (click)="showResumePage(resumePage() + 1)" aria-label="Page suivante">›</button>
-          </div>
+        <div class="resume-zoom-controls" aria-label="Zoom du document">
+          <button type="button" class="resume-page-button" [disabled]="resumeZoom() <= 0.75" (click)="setResumeZoom(-0.25)" aria-label="Réduire le zoom">−</button>
+          <span>{{ (resumeZoom() * 100).toFixed(0) }}%</span>
+          <button type="button" class="resume-page-button" [disabled]="resumeZoom() >= 2" (click)="setResumeZoom(0.25)" aria-label="Augmenter le zoom">+</button>
+        </div>
+        @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName); as resumeUrl) {
           <a class="resume-download-link" [href]="resumeUrl" [attr.download]="fullName(profile) ? fullName(profile) + '-CV' : 'CV'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Télécharger le CV</a>
-        </footer>
-      }
+        }
+      </footer>
     </section>
-  </div>
+  </dialog>
   }
 }
 </ng-container>

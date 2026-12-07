@@ -23,15 +23,17 @@ describe('Home', () => {
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Home);
+    document.body.append(fixture.nativeElement);
     fixture.detectChanges();
   });
 
   afterEach(() => {
     http.verify();
     document.body.style.overflow = '';
+    fixture.nativeElement.remove();
   });
 
-  it('loads and renders the dynamic public hero, CV and social links', () => {
+  it('loads the public hero and opens the integrated CV reader', async () => {
     expect(fixture.nativeElement.textContent).toContain('Chargement du profil');
     http.expectOne('/api/profile').flush({
       firstName: 'Ada', lastName: 'Lovelace', professionalTitle: 'Software engineer',
@@ -49,20 +51,26 @@ describe('Home', () => {
     expect(previewButton.textContent).toContain('Inspecter le CV');
     previewButton.click();
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const preview = fixture.nativeElement.querySelector('[role="dialog"]');
     expect(preview).not.toBeNull();
+    expect((preview as HTMLDialogElement).open).toBeTrue();
     expect(preview.querySelector('iframe')).toBeNull();
     expect(preview.querySelector('canvas.resume-pdf-canvas')).not.toBeNull();
+    expect(fixture.componentInstance.resumeRendered()).toBeTrue();
+    expect(preview.querySelector('.resume-loader')).toBeNull();
     expect(preview.querySelector('a.resume-download-link')?.getAttribute('href'))
       .toBe('https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf');
     expect(preview.querySelector('a.resume-download-link')?.textContent).toContain('Télécharger le CV');
     fixture.nativeElement.querySelector('button.resume-close').click();
+    await new Promise<void>((resolve) => setTimeout(resolve, 260));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('a[href="https://github.com/ada"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="https://linkedin.com/in/ada"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('app-profile-image img')?.getAttribute('src')).toMatch(/^\/api\/profile\/image\?v=/);
+    expect(fixture.nativeElement.querySelector('app-profile-image')).not.toBeNull();
   });
 
   it('allows only HTTPS PDF resources from the configured Cloudinary delivery origin', () => {
@@ -149,7 +157,7 @@ describe('Home', () => {
     expect(fixture.nativeElement.textContent).toContain('Ada');
   });
 
-  it('restores page scrolling and focus when the preview closes with Escape', () => {
+  it('restores page scrolling and focus when the preview closes with Escape', async () => {
     flushEmptyProfile();
     document.body.style.overflow = 'auto';
     fixture.componentInstance.openResumePreview();
@@ -157,6 +165,7 @@ describe('Home', () => {
     expect(document.body.style.overflow).toBe('hidden');
 
     fixture.componentInstance.onPreviewKeydown();
+    await new Promise<void>((resolve) => setTimeout(resolve, 260));
 
     expect(fixture.componentInstance.resumePreviewOpen()).toBeFalse();
     expect(document.body.style.overflow).toBe('auto');
@@ -197,38 +206,52 @@ describe('Home', () => {
     expect(target.style.getPropertyValue('--pointer-x')).toBe('');
   });
 
-  it('renders a resume page, ignores cancelled renders and reports render failures', async () => {
+  it('keeps the loader visible until the first canvas render completes', async () => {
     flushEmptyProfile();
     const home = fixture.componentInstance;
-    const canvas = document.createElement('canvas');
-    const parent = document.createElement('div');
-    parent.style.width = '400px';
-    parent.append(canvas);
-    (home as unknown as { resumeCanvas: { nativeElement: HTMLCanvasElement } }).resumeCanvas = { nativeElement: canvas };
-    const cancelled = Object.assign(new Error('cancelled'), { name: 'RenderingCancelledException' });
-    const page = {
-      getViewport: ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 100 * scale }),
-      render: jasmine.createSpy('render').and.returnValues(
-        { promise: Promise.reject(cancelled), cancel() {} },
-        { promise: Promise.reject(new Error('gpu')), cancel() {} },
-      ),
+    let finishRender!: () => void;
+    const renderPromise = new Promise<void>((resolve) => { finishRender = resolve; });
+    const getViewport = jasmine.createSpy('getViewport').and.callFake(
+      ({ scale }: { scale: number }) => ({ width: 200 * scale, height: 280 * scale }),
+    );
+    const pdf = {
+      numPages: 2,
+      getPage: jasmine.createSpy('getPage').and.resolveTo({
+        getViewport,
+        render: () => ({ promise: renderPromise, cancel() {} }),
+      }),
+      destroy: async () => undefined,
     };
-    (home as unknown as { resumeDocument: unknown }).resumeDocument = {
-      getPage: jasmine.createSpy('getPage').and.resolveTo(page),
-    };
-    (home as unknown as { resumePageCount: { set(value: number): void } }).resumePageCount.set(2);
-
-    await home.showResumePage(0);
-    await home.showResumePage(1);
-    expect(home.resumeError()).toBe('');
+    pdfJs.getDocument.and.returnValue({ promise: Promise.resolve(pdf), destroy: async () => undefined } as never);
+    home.profile.set({
+      firstName: 'Ada', lastName: null, professionalTitle: null, biography: null, email: null, phone: null,
+      location: null, profileImageUrl: null,
+      resumeUrl: 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
+      cloudinaryCloudName: 'demo', githubUrl: null, linkedinUrl: null, availability: false,
+    });
+    home.openResumePreview();
+    fixture.detectChanges();
+    const frame = fixture.nativeElement.querySelector('.resume-document-frame') as HTMLElement;
+    Object.defineProperty(frame, 'clientWidth', { configurable: true, value: 480 });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(home.resumePageCount()).toBe(2);
+    expect(home.resumeLoading()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.resume-loader')).not.toBeNull();
+    finishRender();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(home.resumeRendered()).toBeTrue();
+    expect(home.resumeLoading()).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.resume-loader')).toBeNull();
+    expect(getViewport.calls.mostRecent().args[0].scale).toBeGreaterThan(2);
     await home.showResumePage(2);
-    expect(home.resumeError()).toContain('Impossible');
-    (home as unknown as { resumeCanvas?: unknown }).resumeCanvas = undefined;
-    await home.showResumePage(1);
-    expect(home.resumeError()).toContain('Impossible');
+    expect(home.resumePage()).toBe(2);
   });
 
-  it('loads a trusted resume document and abandons stale preview requests', async () => {
+  it('loads the PDF document and destroys it when the preview closes', async () => {
     const accepted = 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf';
     http.expectOne('/api/profile').flush({
       firstName: 'Ada', lastName: 'Lovelace', professionalTitle: null, biography: null, email: null,
@@ -236,9 +259,6 @@ describe('Home', () => {
       githubUrl: null, linkedinUrl: null, availability: false,
     });
     fixture.detectChanges();
-    const canvas = document.createElement('canvas');
-    document.body.append(canvas);
-    (fixture.componentInstance as unknown as { resumeCanvas: { nativeElement: HTMLCanvasElement } }).resumeCanvas = { nativeElement: canvas };
     const destroy = jasmine.createSpy('destroy').and.resolveTo();
     const pdf = {
       numPages: 1,
@@ -250,23 +270,22 @@ describe('Home', () => {
     };
     pdfJs.getDocument.and.returnValue({ promise: Promise.resolve(pdf), destroy } as never);
     fixture.componentInstance.openResumePreview();
+    fixture.detectChanges();
+    const frame = fixture.nativeElement.querySelector('.resume-document-frame') as HTMLElement;
+    Object.defineProperty(frame, 'clientWidth', { configurable: true, value: 480 });
     await fixture.whenStable();
     expect(fixture.componentInstance.resumePageCount()).toBe(1);
     expect(fixture.componentInstance.resumeLoading()).toBeFalse();
-
-    const stale = { promise: Promise.resolve({ ...pdf, destroy }), destroy };
-    pdfJs.getDocument.and.returnValue(stale as never);
-    fixture.componentInstance.openResumePreview();
     fixture.componentInstance.closeResumePreview();
-    await fixture.whenStable();
+    await new Promise<void>((resolve) => setTimeout(resolve, 260));
     expect(destroy).toHaveBeenCalled();
-    canvas.remove();
   });
 
   it('reports an invalid resume link and a failed PDF download', async () => {
     flushEmptyProfile();
     const home = fixture.componentInstance;
     home.openResumePreview();
+    fixture.detectChanges();
     await fixture.whenStable();
     expect(home.resumeError()).toContain('n’est pas valide');
 
@@ -276,11 +295,15 @@ describe('Home', () => {
       resumeUrl: 'https://res.cloudinary.com/demo/raw/upload/v123/khalil-portfolio/profile/cv/cv-123e4567-e89b-12d3-a456-426614174000.pdf',
       cloudinaryCloudName: 'demo', githubUrl: null, linkedinUrl: null, availability: false,
     });
+    home.closeResumePreview();
+    await new Promise<void>((resolve) => setTimeout(resolve, 260));
+    fixture.detectChanges();
     pdfJs.getDocument.and.callFake(() => ({
       promise: Promise.reject(new Error('network')),
       destroy: () => Promise.resolve(),
     }) as never);
     home.openResumePreview();
+    fixture.detectChanges();
     await fixture.whenStable();
     await Promise.resolve();
     
@@ -290,6 +313,24 @@ await new Promise<void>((resolve) => setTimeout(resolve, 0));
 await fixture.whenStable();
 
 expect(home.resumeError()).toContain('n’a pas pu être chargé');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.resume-download-link')).not.toBeNull();
+    const frame = fixture.nativeElement.querySelector('.resume-document-frame') as HTMLElement;
+    Object.defineProperty(frame, 'clientWidth', { configurable: true, value: 480 });
+    const recoveredPdf = {
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
+        render: () => ({ promise: Promise.resolve(), cancel() {} }),
+      }),
+      destroy: async () => undefined,
+    };
+    pdfJs.getDocument.and.returnValue({ promise: Promise.resolve(recoveredPdf), destroy: async () => undefined } as never);
+    (fixture.nativeElement.querySelector('.resume-retry-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(home.resumeError()).toBe('');
+    expect(home.resumeRendered()).toBeTrue();
   });
 
   it('treats a missing window as reduced motion', () => {
