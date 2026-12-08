@@ -8,8 +8,8 @@
       <header class="interface-heading"><div><p class="interface-eyebrow">WHAT I WORK WITH</p><h1 id="skills-title">Skills</h1></div></header>
       @if (skillGroups().length) {
         <div class="skill-groups">
-          @for (group of skillGroups(); track group.category) {
-            <section class="skill-category" [attr.aria-label]="group.category + ' skills'">
+          @for (group of skillGroups(); track group.category; let categoryIndex = $index) {
+            <section class="skill-category" [style.--category-index]="categoryIndex" [attr.aria-label]="group.category + ' skills'">
               <header class="category-heading"><h2>{{ group.category }}</h2><span>{{ group.skills.length }} {{ group.skills.length === 1 ? 'skill' : 'skills' }}</span></header>
               <div class="technology-grid">
                 @for (skill of group.skills; track skill.id; let index = $index) {

@@ -58,17 +58,26 @@ describe('Projects', () => {
 
   it('navigates the carousel with arrows, keyboard and pagination and wraps around', () => {
     http.expectOne('/api/projects').flush([
-      project,
-      { ...project, id: 8, title: 'Project Two' },
-      { ...project, id: 9, title: 'Project Three' },
+      { ...project, backgroundImageUrl: '/cover-one.png' },
+      { ...project, id: 8, title: 'Project Two', backgroundImageUrl: '/cover-two.png' },
+      { ...project, id: 9, title: 'Project Three', backgroundImageUrl: '/cover-three.png' },
     ]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.position(0)).toBe('active');
     expect(fixture.componentInstance.position(1)).toBe('next');
     expect(fixture.componentInstance.position(2)).toBe('previous');
+    const activeImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-active .project-cover img');
+    const sideImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-next .project-cover img');
+    expect(getComputedStyle(activeImage).filter).toContain('blur(0px)');
+    expect(getComputedStyle(sideImage).filter).toContain('blur(3.5px)');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.project-card.is-next .project-actions button')).filter).toBe('none');
     fixture.nativeElement.querySelector('.next-arrow').click();
     expect(fixture.componentInstance.activeIndex()).toBe(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.project-card.is-active .project-cover img').getAttribute('src')).toContain('cover-two.png');
+    expect(fixture.nativeElement.querySelector('.project-card.is-active .project-cover img')).not.toBeNull();
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.project-card.is-active .project-cover img')).transitionProperty).toContain('filter');
 
     fixture.nativeElement.querySelector('.next-arrow').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(fixture.componentInstance.activeIndex()).toBe(2);
