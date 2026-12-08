@@ -432,5 +432,16 @@
   "TEXT": {
     "Impossible de charger les informations du profil.": "Impossible de charger les informations du profil.",
     "Une erreur inattendue est survenue. Veuillez réessayer.": "Une erreur inattendue est survenue. Veuillez réessayer."
+  },
+  "SETTINGS": {
+    "open": "Ouvrir les paramètres",
+    "title": "Paramètres",
+    "eyebrow": "Personnalisez votre affichage",
+    "language": "Langue",
+    "appearance": "Apparence",
+    "light": "Clair",
+    "dark": "Sombre",
+    "accent": "Couleur d’accentuation",
+    "colors": { "red": "Rouge", "orange": "Orange", "green": "Vert", "blue": "Bleu", "pink": "Rose" }
   }
 }

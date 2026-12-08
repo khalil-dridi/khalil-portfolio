@@ -432,5 +432,16 @@
   "TEXT": {
     "Impossible de charger les informations du profil.": "Profile information could not be loaded.",
     "Une erreur inattendue est survenue. Veuillez réessayer.": "An unexpected error occurred. Please try again."
+  },
+  "SETTINGS": {
+    "open": "Open settings",
+    "title": "Settings",
+    "eyebrow": "Personalize your view",
+    "language": "Language",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "accent": "Accent color",
+    "colors": { "red": "Red", "orange": "Orange", "green": "Green", "blue": "Blue", "pink": "Pink" }
   }
 }

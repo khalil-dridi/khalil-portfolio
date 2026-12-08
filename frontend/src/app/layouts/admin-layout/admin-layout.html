@@ -42,7 +42,6 @@
       </button>
       <div class="page-heading"><p class="header-context">{{ 'NAV.admin' | t }} <span>/</span> {{ pageTitleKey | t }}</p><h1>{{ pageTitleKey | t }}</h1></div>
       <div class="header-actions">
-        <app-language-switcher />
         @if (auth.admin(); as admin) { <span class="admin-email">{{ admin.email }}</span> }
         <app-theme-controls />
       </div>

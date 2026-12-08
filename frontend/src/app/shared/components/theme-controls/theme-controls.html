@@ -1,37 +1,33 @@
-<div class="theme-controls" aria-label="Préférences d'apparence">
-  <button
-    class="round-control"
-    type="button"
-    (click)="theme.toggleMode()"
-    [attr.aria-label]="theme.mode() === 'light' ? 'Activer le mode sombre' : 'Activer le mode clair'"
-    [title]="theme.mode() === 'light' ? 'Mode sombre' : 'Mode clair'"
-  >
-    @if (theme.mode() === 'light') {
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
-    } @else {
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>
-    }
+<div class="settings-control">
+  <button #trigger class="settings-trigger" type="button" (click)="toggle()" [attr.aria-label]="'SETTINGS.open' | t" [attr.aria-expanded]="open()" aria-controls="appearance-settings" [class.is-open]="open()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6"/></svg>
+    <i class="accent-indicator" [attr.data-accent]="theme.accent()" aria-hidden="true"></i>
   </button>
-
-  <fieldset class="accent-picker">
-    <legend>Thème couleur</legend>
-    <div class="swatches">
-      @for (accent of accents; track accent.id) {
-        <button
-          type="button"
-          class="swatch"
-          [class.selected]="theme.accent() === accent.id"
-          [attr.data-swatch]="accent.id"
-          [attr.aria-label]="'Couleur ' + accent.label"
-          [attr.title]="accent.label"
-          [attr.aria-pressed]="theme.accent() === accent.id"
-          (click)="theme.setAccent(accent.id)"
-        >
-          @if (theme.accent() === accent.id) {
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+  @if (open()) {
+    <section #panel id="appearance-settings" class="settings-panel" role="dialog" [attr.aria-label]="'SETTINGS.title' | t" (click)="$event.stopPropagation()">
+      <header><span class="panel-icon" aria-hidden="true">✦</span><div><p>{{ 'SETTINGS.eyebrow' | t }}</p><h2>{{ 'SETTINGS.title' | t }}</h2></div></header>
+      <section class="setting-section" aria-labelledby="settings-language"><h3 id="settings-language">{{ 'SETTINGS.language' | t }}</h3>
+        <div class="language-options" role="group" [attr.aria-label]="'SETTINGS.language' | t">
+          <span class="language-indicator" [class.is-english]="i18n.language() === 'en'" aria-hidden="true"></span>
+          <button type="button" [attr.aria-pressed]="i18n.language() === 'fr'" (click)="i18n.setLanguage('fr')">FR</button>
+          <button type="button" [attr.aria-pressed]="i18n.language() === 'en'" (click)="i18n.setLanguage('en')">EN</button>
+        </div>
+      </section>
+      <section class="setting-section" aria-labelledby="settings-mode"><h3 id="settings-mode">{{ 'SETTINGS.appearance' | t }}</h3>
+        <div class="mode-options" role="group" [attr.aria-label]="'SETTINGS.appearance' | t">
+          <button type="button" [class.selected]="theme.mode() === 'light'" [attr.aria-pressed]="theme.mode() === 'light'" (click)="theme.mode() !== 'light' && theme.toggleMode()"><span aria-hidden="true">☀</span>{{ 'SETTINGS.light' | t }}</button>
+          <button type="button" [class.selected]="theme.mode() === 'dark'" [attr.aria-pressed]="theme.mode() === 'dark'" (click)="theme.mode() !== 'dark' && theme.toggleMode()"><span aria-hidden="true">☾</span>{{ 'SETTINGS.dark' | t }}</button>
+        </div>
+      </section>
+      <section class="setting-section" aria-labelledby="settings-accent"><h3 id="settings-accent">{{ 'SETTINGS.accent' | t }}</h3>
+        <div class="accent-options" role="group" [attr.aria-label]="'SETTINGS.accent' | t">
+          @for (accent of accents; track accent.id) {
+            <button type="button" class="accent-option" [class.selected]="theme.accent() === accent.id" [attr.data-accent]="accent.id" [attr.aria-label]="'SETTINGS.colors.' + accent.label | t" [attr.aria-pressed]="theme.accent() === accent.id" [title]="'SETTINGS.colors.' + accent.label | t" (click)="theme.setAccent(accent.id)">
+              @if (theme.accent() === accent.id) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg> }
+            </button>
           }
-        </button>
-      }
-    </div>
-  </fieldset>
+        </div>
+      </section>
+    </section>
+  }
 </div>
