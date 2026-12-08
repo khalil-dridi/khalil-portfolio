@@ -1,8 +1,9 @@
-import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { Project } from './data-access/project.models';
 import { ProjectService } from './data-access/project.service';
 
 type ProjectModal = 'demo' | 'github' | 'description';
+interface CarouselSlide { key: string; project: Project; index: number; clone: boolean; }
 
 @Component({
   selector: 'app-projects',
@@ -10,17 +11,40 @@ type ProjectModal = 'demo' | 'github' | 'description';
   templateUrl: './projects.html',
   styleUrl: './projects.scss',
 })
-export class Projects {
+export class Projects implements OnDestroy {
   private readonly api = inject(ProjectService);
   @ViewChild('projectDialog') private dialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('carouselViewport') set carouselViewportRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.viewport = ref?.nativeElement;
+    this.observeCarousel();
+  }
+  @ViewChild('carouselTrack') set carouselTrackRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.track = ref?.nativeElement;
+    this.observeCarousel();
+  }
   readonly projects = signal<Project[]>([]);
   readonly activeIndex = signal(0);
+  readonly trackIndex = signal(0);
+  readonly trackOffset = signal(0);
+  readonly trackTransitionEnabled = signal(true);
+  readonly renderedSlides = computed<CarouselSlide[]>(() => {
+    const projects = this.projects();
+    if (projects.length < 2) return projects.map((project, index) => ({ key: `project-${project.id}`, project, index, clone: false }));
+    return [
+      { key: `clone-before-${projects.at(-1)!.id}`, project: projects.at(-1)!, index: projects.length - 1, clone: true },
+      ...projects.map((project, index) => ({ key: `project-${project.id}`, project, index, clone: false })),
+      { key: `clone-after-${projects[0].id}`, project: projects[0], index: 0, clone: true },
+    ];
+  });
   readonly loading = signal(true);
   readonly error = signal('');
   readonly selected = signal<Project | null>(null);
   readonly modal = signal<ProjectModal>('description');
   readonly videoPlaybackError = signal(false);
   private pointerStartX: number | null = null;
+  private viewport?: HTMLElement;
+  private track?: HTMLElement;
+  private resizeObserver?: ResizeObserver;
 
   constructor() { this.load(); }
 
@@ -28,7 +52,7 @@ export class Projects {
     this.loading.set(true);
     this.error.set('');
     this.api.getProjects().subscribe({
-      next: (projects) => { this.projects.set(projects); this.activeIndex.set(0); this.loading.set(false); },
+      next: (projects) => { this.projects.set(projects); this.activeIndex.set(0); this.trackIndex.set(projects.length > 1 ? 1 : 0); this.loading.set(false); this.updateTrackOffset(); },
       error: () => { this.error.set('Projects couldn’t load. Please try again.'); this.loading.set(false); },
     });
   }
@@ -49,16 +73,60 @@ export class Projects {
 
   previous(): void {
     const count = this.projects().length;
-    if (count > 1) this.activeIndex.update((index) => (index - 1 + count) % count);
+    if (count > 1) {
+      const current = this.activeIndex();
+      this.activeIndex.set((current - 1 + count) % count);
+      this.trackIndex.set(current === 0 ? 0 : current);
+      this.updateTrackOffset();
+    }
   }
 
   next(): void {
     const count = this.projects().length;
-    if (count > 1) this.activeIndex.update((index) => (index + 1) % count);
+    if (count > 1) {
+      const current = this.activeIndex();
+      this.activeIndex.set((current + 1) % count);
+      this.trackIndex.set(current === count - 1 ? count + 1 : current + 2);
+      this.updateTrackOffset();
+    }
   }
 
   goTo(index: number): void {
-    if (index >= 0 && index < this.projects().length) this.activeIndex.set(index);
+    if (index >= 0 && index < this.projects().length) { this.activeIndex.set(index); this.trackIndex.set(this.projects().length > 1 ? index + 1 : 0); this.updateTrackOffset(); }
+  }
+
+  trackTransitionEnd(event: TransitionEvent): void {
+    if (event.target !== this.track || event.propertyName !== 'transform') return;
+    const count = this.projects().length;
+    const position = this.trackIndex();
+    if (count < 2 || (position !== 0 && position !== count + 1)) return;
+    this.trackTransitionEnabled.set(false);
+    this.trackIndex.set(position === 0 ? count : 1);
+    this.updateTrackOffset();
+    requestAnimationFrame(() => this.trackTransitionEnabled.set(true));
+  }
+
+  ngOnDestroy(): void { this.resizeObserver?.disconnect(); }
+
+  private observeCarousel(): void {
+    if (!this.viewport || !this.track) return;
+    this.resizeObserver?.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.updateTrackOffset());
+      this.resizeObserver.observe(this.viewport);
+      this.resizeObserver.observe(this.track);
+    }
+    this.updateTrackOffset();
+  }
+
+  private updateTrackOffset(): void {
+    if (!this.viewport || !this.track) return;
+    const firstSlide = this.track.firstElementChild as HTMLElement | null;
+    const slideWidth = firstSlide?.getBoundingClientRect().width ?? 0;
+    const viewportWidth = this.viewport.clientWidth;
+    const gap = Number.parseFloat(getComputedStyle(this.track).columnGap) || 0;
+    if (!slideWidth || !viewportWidth) return;
+    this.trackOffset.set(viewportWidth / 2 - slideWidth / 2 - this.trackIndex() * (slideWidth + gap));
   }
 
   keydown(event: KeyboardEvent): void {

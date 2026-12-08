@@ -56,7 +56,7 @@ describe('Projects', () => {
     expect(image.getAttribute('loading')).toBe('lazy');
   });
 
-  it('navigates the carousel with arrows, keyboard and pagination and wraps around', () => {
+  it('slides the horizontal track with arrows, keyboard and pagination and wraps around', () => {
     http.expectOne('/api/projects').flush([
       { ...project, backgroundImageUrl: '/cover-one.png' },
       { ...project, id: 8, title: 'Project Two', backgroundImageUrl: '/cover-two.png' },
@@ -67,6 +67,10 @@ describe('Projects', () => {
     expect(fixture.componentInstance.position(0)).toBe('active');
     expect(fixture.componentInstance.position(1)).toBe('next');
     expect(fixture.componentInstance.position(2)).toBe('previous');
+    const track: HTMLElement = fixture.nativeElement.querySelector('.carousel-track');
+    expect(track.children.length).toBe(5); // Three projects plus boundary clones.
+    expect(track.style.transform).toContain('translateX(');
+    expect(fixture.nativeElement.querySelectorAll('.carousel-slide[aria-hidden="true"]').length).toBe(4);
     const activeImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-active .project-cover img');
     const sideImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-next .project-cover img');
     expect(getComputedStyle(activeImage).filter).toContain('blur(0px)');
@@ -78,6 +82,7 @@ describe('Projects', () => {
     expect(fixture.nativeElement.querySelector('.project-card.is-active .project-cover img').getAttribute('src')).toContain('cover-two.png');
     expect(fixture.nativeElement.querySelector('.project-card.is-active .project-cover img')).not.toBeNull();
     expect(getComputedStyle(fixture.nativeElement.querySelector('.project-card.is-active .project-cover img')).transitionProperty).toContain('filter');
+    expect(fixture.nativeElement.querySelector('.carousel-track').style.transform).not.toBe('translateX(0px)');
 
     fixture.nativeElement.querySelector('.next-arrow').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(fixture.componentInstance.activeIndex()).toBe(2);
@@ -103,11 +108,12 @@ describe('Projects', () => {
     expect(fixture.componentInstance.position(0)).toBe('active');
   });
 
-  it('keeps cards stable on mouse movement and lays actions out with wrapping flexbox', () => {
+  it('keeps cards flat on mouse movement and lays actions out with wrapping flexbox', () => {
     http.expectOne('/api/projects').flush([project, { ...project, id: 8, title: 'Project Two' }]);
     fixture.detectChanges();
     const card: HTMLElement = fixture.nativeElement.querySelector('.project-card.is-active');
     const before = getComputedStyle(card).transform;
+    expect(before).toBe('none');
     fixture.nativeElement.querySelector('.project-carousel').dispatchEvent(new MouseEvent('mousemove', {
       bubbles: true, clientX: 600, clientY: 240,
     }));
@@ -122,6 +128,24 @@ describe('Projects', () => {
       expect(getComputedStyle(button).position).toBe('static');
       expect(getComputedStyle(button).minHeight).toBe('42px');
     }
+  });
+
+  it('normalizes the track after wrapping without changing the active project', () => {
+    http.expectOne('/api/projects').flush([
+      project,
+      { ...project, id: 8, title: 'Project Two' },
+      { ...project, id: 9, title: 'Project Three' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.previous();
+    fixture.detectChanges();
+    expect(component.activeIndex()).toBe(2);
+    expect(component.trackIndex()).toBe(0);
+    component.trackTransitionEnd({ target: fixture.nativeElement.querySelector('.carousel-track'), propertyName: 'transform' } as unknown as TransitionEvent);
+    fixture.detectChanges();
+    expect(component.trackIndex()).toBe(3);
+    expect(component.activeIndex()).toBe(2);
   });
 
   it('shows a useful empty state when the API returns no projects', () => {

@@ -15,9 +15,13 @@
     <section class="state-card empty-state"><span class="state-mark" aria-hidden="true">✳</span><h2>Good things are in progress</h2><p>There are no published projects yet. Check back soon.</p></section>
   } @else {
     <section class="project-carousel" tabindex="0" aria-label="Project carousel" aria-roledescription="carousel" (keydown)="keydown($event)" (pointerdown)="pointerDown($event)" (pointerup)="pointerUp($event)" (pointercancel)="pointerCancel()">
-      <div class="carousel-viewport">
-        @for (project of projects(); track project.id; let index = $index) {
-          <article class="project-card" [class.is-active]="position(index) === 'active'" [class.is-previous]="position(index) === 'previous'" [class.is-next]="position(index) === 'next'" [class.is-hidden]="position(index) === 'hidden'" [attr.aria-hidden]="position(index) === 'hidden'" [attr.aria-roledescription]="'slide'" [attr.aria-label]="'Project ' + (index + 1) + ' of ' + projects().length + ': ' + project.title">
+      <div #carouselViewport class="carousel-viewport">
+        <div #carouselTrack class="carousel-track" [class.no-transition]="!trackTransitionEnabled()" [style.transform]="'translateX(' + trackOffset() + 'px)'" (transitionend)="trackTransitionEnd($event)">
+          @for (entry of renderedSlides(); track entry.key) {
+            <div class="carousel-slide" [class.slide-active]="!entry.clone && activeIndex() === entry.index" [class.slide-previous]="entry.index === (activeIndex() - 1 + projects().length) % projects().length" [class.slide-next]="entry.index === (activeIndex() + 1) % projects().length" [attr.aria-hidden]="entry.clone || activeIndex() !== entry.index" [attr.inert]="entry.clone || activeIndex() !== entry.index ? '' : null">
+              <article class="project-card" [class.is-active]="!entry.clone && activeIndex() === entry.index" [class.is-previous]="entry.index === (activeIndex() - 1 + projects().length) % projects().length" [class.is-next]="entry.index === (activeIndex() + 1) % projects().length" [attr.aria-roledescription]="'slide'" [attr.aria-label]="'Project ' + (entry.index + 1) + ' of ' + projects().length + ': ' + entry.project.title">
+            @let project = entry.project;
+            @let index = entry.index;
             <div class="project-cover" [class.cover-fallback]="!mediaUrl(project.backgroundImageUrl)">
               @if (mediaUrl(project.backgroundImageUrl); as cover) { <img [src]="cover" [alt]="project.title + ' project preview'" loading="lazy" decoding="async" /> }
               @else { <span class="cover-monogram" aria-hidden="true">{{ project.title.charAt(0) }}</span> }
@@ -34,8 +38,10 @@
                 <button type="button" (click)="open(project, 'description')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8m-8 4h5"/></svg> Description</button>
               </div>
             </div>
-          </article>
-        }
+              </article>
+            </div>
+          }
+        </div>
       </div>
       @if (projects().length > 1) {
         <button class="carousel-arrow previous-arrow" type="button" aria-label="Previous project" (click)="previous()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
