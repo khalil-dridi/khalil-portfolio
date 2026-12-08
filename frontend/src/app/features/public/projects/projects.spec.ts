@@ -30,7 +30,7 @@ describe('Projects', () => {
 
   afterEach(() => http.verify());
 
-  it('shows loading, then renders the project card without technology badges', () => {
+  it('shows loading, then renders a responsive cover and technology badges', () => {
     expect(fixture.componentInstance.loading()).toBeTrue();
     const request = http.expectOne('/api/projects');
     expect(request.request.method).toBe('GET');
@@ -39,9 +39,21 @@ describe('Projects', () => {
 
     expect(fixture.componentInstance.loading()).toBeFalse();
     expect(fixture.nativeElement.querySelector('h2')?.textContent).toContain('Portfolio API');
-    expect(fixture.nativeElement.querySelectorAll('.project-card .technology-list li').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.project-card .technology-list li').length).toBe(3);
+    expect(fixture.nativeElement.querySelector('.project-cover img')).toBeNull();
     expect(fixture.nativeElement.querySelector('.cover-fallback')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.project-actions button').length).toBe(3);
+  });
+
+  it('limits card technology badges and reports the remaining count', () => {
+    http.expectOne('/api/projects').flush([{ ...project, backgroundImageUrl: '/uploads/cover.png', technologies: 'Angular, Spring Boot, MySQL, Docker, AWS' }]);
+    fixture.detectChanges();
+    const badges = fixture.nativeElement.querySelectorAll('.card-technologies li');
+    expect(badges.length).toBe(4);
+    expect(badges[3].textContent.trim()).toBe('+2');
+    const image: HTMLImageElement = fixture.nativeElement.querySelector('.project-cover img');
+    expect(image.src).toContain('/uploads/cover.png');
+    expect(image.getAttribute('loading')).toBe('lazy');
   });
 
   it('navigates the carousel with arrows, keyboard and pagination and wraps around', () => {
