@@ -1,9 +1,11 @@
-import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { PublicProfile } from '../../profile/data-access/profile.models';
+import { ContactEmailService } from './contact-email.service';
+
+type SubmissionState = 'initial' | 'loading' | 'success' | 'error';
 
 @Component({
   selector: 'app-contact',
@@ -13,13 +15,13 @@ import { PublicProfile } from '../../profile/data-access/profile.models';
 export class Contact {
   private readonly fb = inject(FormBuilder);
   private readonly profileService = inject(ProfileService);
+  private readonly contactEmail = inject(ContactEmailService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly document = inject(DOCUMENT);
 
   readonly profile = signal<PublicProfile | null>(null);
   readonly loading = signal(true);
   readonly profileError = signal(false);
-  readonly emailLaunched = signal(false);
+  readonly submissionState = signal<SubmissionState>('initial');
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
@@ -34,26 +36,26 @@ export class Contact {
     });
   }
 
-  sendMessage(): void {
-    this.emailLaunched.set(false);
+  async sendMessage(): Promise<void> {
+    if (this.submissionState() === 'loading') return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
-    const recipient = this.profile()?.email?.trim();
-    if (!recipient) {
-      this.profileError.set(true);
-      return;
-    }
-
     const { name, email, subject, message } = this.form.getRawValue();
-    const body = `${message.trim()}\n\n— ${name.trim()}\n${email.trim()}`;
-    const mailto = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject.trim())}&body=${encodeURIComponent(body)}`;
-    const view = this.document.defaultView;
-    if (view) {
-      view.location.href = mailto;
-      this.emailLaunched.set(true);
+    this.submissionState.set('loading');
+    try {
+      await this.contactEmail.send({
+        name: name.trim(),
+        email: email.trim(),
+        subject: subject.trim(),
+        message: message.trim(),
+      });
+      this.form.reset();
+      this.submissionState.set('success');
+    } catch {
+      this.submissionState.set('error');
     }
   }
 

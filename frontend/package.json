@@ -28,6 +28,7 @@
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
+    "@emailjs/browser": "^5.0.3",
     "devicon": "^2.18.0",
     "pdfjs-dist": "5.4.624",
     "rxjs": "~7.8.0",

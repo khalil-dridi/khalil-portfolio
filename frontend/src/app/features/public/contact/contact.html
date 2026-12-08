@@ -30,10 +30,12 @@
           <span class="field-meta" id="message-hint">At least 20 characters</span>
           @if (fieldInvalid('message')) { <small class="field-error" id="message-error">Write a message of at least 20 characters.</small> }
         </label>
-        @if (profileError() && !loading() && !profile()?.email) { <p class="form-notice" role="alert">Email contact is not configured yet. Please use one of the social links.</p> }
-        @if (emailLaunched()) { <p class="form-success" role="status">Your email app should open with your message ready. Thanks for reaching out.</p> }
-        <button class="send-button" type="submit" [disabled]="loading() || !profile()?.email">
-          <span>Send Message</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.5 18-3.8-7.7L2 9.5 21 3Z"/><path d="M9.7 13.3 14 9"/></svg>
+        @if (profileError() && !loading()) { <p class="form-notice" role="status" aria-live="polite">Some profile details could not be loaded, but you can still send a message.</p> }
+        @if (submissionState() === 'loading') { <p class="form-notice" role="status" aria-live="polite">Sending your message…</p> }
+        @if (submissionState() === 'success') { <p class="form-success" role="status" aria-live="polite">Your message has been sent. Thanks for reaching out.</p> }
+        @if (submissionState() === 'error') { <p class="form-notice" role="alert" aria-live="assertive">Your message could not be sent. Your entries are preserved; please try again.</p> }
+        <button class="send-button" type="submit" [disabled]="submissionState() === 'loading'">
+          <span>{{ submissionState() === 'loading' ? 'Sending…' : 'Send Message' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.5 18-3.8-7.7L2 9.5 21 3Z"/><path d="M9.7 13.3 14 9"/></svg>
         </button>
       </form>
     </section>
