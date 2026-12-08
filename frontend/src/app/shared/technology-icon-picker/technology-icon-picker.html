@@ -2,57 +2,57 @@
   <section #dialog class="technology-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="technology-picker-title" aria-describedby="technology-picker-help" (keydown)="onDialogKeydown($event)">
     <header class="picker-heading">
       <div>
-        <p class="picker-eyebrow">DEVICON LIBRARY</p>
-        <h2 id="technology-picker-title">Choose a technology icon</h2>
-        <p id="technology-picker-help">Search or browse a category, then select an icon for this skill.</p>
+        <p class="picker-eyebrow">{{ 'TECHNOLOGY.library' | t }}</p>
+        <h2 id="technology-picker-title">{{ 'TECHNOLOGY.title' | t }}</h2>
+        <p id="technology-picker-help">{{ 'TECHNOLOGY.help' | t }}</p>
       </div>
-      <button class="picker-close" type="button" aria-label="Close icon picker" (click)="close()">×</button>
+      <button class="picker-close" type="button" [attr.aria-label]="'COMMON.close' | t" (click)="close()">×</button>
     </header>
 
     <label class="picker-search">
       <span aria-hidden="true">⌕</span>
-      <span class="picker-visually-hidden">Search technologies</span>
-      <input #searchInput type="search" [value]="searchTerm()" (input)="searchTerm.set($any($event.target).value)" placeholder="Search Java, MySQL, Angular…" autocomplete="off">
+        <span class="picker-visually-hidden">{{ 'TECHNOLOGY.search' | t }}</span>
+        <input #searchInput type="search" [value]="searchTerm()" (input)="searchTerm.set($any($event.target).value)" [attr.placeholder]="'TECHNOLOGY.searchPlaceholder' | t" autocomplete="off">
       <kbd>/</kbd>
     </label>
 
-    <nav class="picker-categories" aria-label="Technology categories">
+    <nav class="picker-categories" [attr.aria-label]="'TECHNOLOGY.categoriesLabel' | t">
       @for (category of categories; track category) {
-        <button type="button" [class.is-active]="activeCategory() === category" [attr.aria-pressed]="activeCategory() === category" (click)="activeCategory.set(category)">{{ category }}</button>
+        <button type="button" [class.is-active]="activeCategory() === category" [attr.aria-pressed]="activeCategory() === category" (click)="activeCategory.set(category)">{{ categoryLabel(category) }}</button>
       }
     </nav>
 
     <div class="picker-content">
-      <section class="picker-library" aria-label="Available technology icons">
-        <div class="picker-results-heading"><h3>{{ activeCategory() }}</h3><span>{{ filteredIcons().length }} {{ filteredIcons().length === 1 ? 'icon' : 'icons' }}</span></div>
+      <section class="picker-library" [attr.aria-label]="'TECHNOLOGY.availableIcons' | t">
+        <div class="picker-results-heading"><h3>{{ categoryLabel(activeCategory()) }}</h3><span>{{ filteredIcons().length }} {{ (filteredIcons().length === 1 ? 'TECHNOLOGY.icon' : 'TECHNOLOGY.icons') | t }}</span></div>
         @if (filteredIcons().length) {
           <div class="picker-grid" aria-label="Technology icons">
             @for (icon of filteredIcons(); track icon.id) {
-              <button class="picker-icon-option" type="button" [class.is-selected]="draftId() === icon.id" [attr.aria-pressed]="draftId() === icon.id" [attr.aria-label]="'Select ' + icon.name" (click)="choose(icon)">
+              <button class="picker-icon-option" type="button" [class.is-selected]="draftId() === icon.id" [attr.aria-pressed]="draftId() === icon.id" [attr.aria-label]="('TECHNOLOGY.select' | t) + ' ' + icon.name" (click)="choose(icon)">
                 <img [src]="icon.assetPath" alt="" aria-hidden="true">
                 <span>{{ icon.name }}</span>
               </button>
             }
           </div>
         } @else {
-          <div class="picker-empty" role="status"><span aria-hidden="true">⌕</span><strong>No matching technologies</strong><p>Try a different name or category.</p></div>
+          <div class="picker-empty" role="status"><span aria-hidden="true">⌕</span><strong>{{ 'TECHNOLOGY.noMatching' | t }}</strong><p>{{ 'TECHNOLOGY.tryDifferent' | t }}</p></div>
         }
       </section>
 
-      <aside class="picker-selection" aria-label="Selected technology">
-        <p class="picker-selection-label">Selected icon</p>
+      <aside class="picker-selection" [attr.aria-label]="'TECHNOLOGY.selected' | t">
+        <p class="picker-selection-label">{{ 'TECHNOLOGY.selectedIcon' | t }}</p>
         @if (previewIcon(); as selected) {
           <span class="picker-preview-logo" aria-hidden="true"><img [src]="selected.assetPath" alt=""></span>
           <strong class="picker-selected-name">{{ selected.name }}</strong>
           <code>{{ selected.id }}</code>
         } @else {
           <span class="picker-preview-logo is-empty" aria-hidden="true">＋</span>
-          <strong class="picker-selected-name is-muted">No icon selected</strong>
-          <span class="picker-selected-hint">Choose an icon from the library.</span>
+          <strong class="picker-selected-name is-muted">{{ 'TECHNOLOGY.noIcon' | t }}</strong>
+          <span class="picker-selected-hint">{{ 'TECHNOLOGY.chooseHint' | t }}</span>
         }
         <div class="picker-selection-actions">
-          <button class="picker-clear" type="button" [disabled]="!draftId() && !selectedIcon()" (click)="clear()">Clear selection</button>
-          <button class="career-primary picker-confirm" type="button" [disabled]="!draftId()" (click)="confirm()">Confirm selection</button>
+          <button class="picker-clear" type="button" [disabled]="!draftId() && !selectedIcon()" (click)="clear()">{{ 'TECHNOLOGY.clear' | t }}</button>
+          <button class="career-primary picker-confirm" type="button" [disabled]="!draftId()" (click)="confirm()">{{ 'TECHNOLOGY.confirm' | t }}</button>
         </div>
       </aside>
     </div>

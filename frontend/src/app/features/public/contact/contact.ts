@@ -4,12 +4,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ContactEmailService } from './contact-email.service';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 type SubmissionState = 'initial' | 'loading' | 'success' | 'error';
 
 @Component({
   selector: 'app-contact',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, TranslatePipe],
   templateUrl: './contact.html',
 })
 export class Contact {

@@ -4,10 +4,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ThemeControls } from '../../../shared/components/theme-controls/theme-controls';
+import { LanguageSwitcher } from '../../../shared/components/language-switcher/language-switcher';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink, ThemeControls],
+  imports: [ReactiveFormsModule, RouterLink, ThemeControls, LanguageSwitcher, TranslatePipe],
   templateUrl: './login.html',
 })
 export class Login {

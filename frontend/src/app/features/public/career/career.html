@@ -1,16 +1,16 @@
 <main class="career-page">
   @if (loading()) {
-    <div class="career-state" role="status"><span class="career-spinner"></span>Loading skills…</div>
+    <div class="career-state" role="status"><span class="career-spinner"></span>{{ 'SKILLS.loading' | t }}</div>
   } @else if (error()) {
-    <div class="career-state career-error" role="alert"><p>{{ error() }}</p><button type="button" (click)="load()">Try again</button></div>
+    <div class="career-state career-error" role="alert"><p>{{ error() | t }}</p><button type="button" (click)="load()">{{ 'COMMON.retry' | t }}</button></div>
   } @else {
     <section class="career-interface skills-interface" aria-labelledby="skills-title">
-      <header class="interface-heading"><div><p class="interface-eyebrow">WHAT I WORK WITH</p><h1 id="skills-title">Skills</h1></div></header>
+      <header class="interface-heading"><div><p class="interface-eyebrow">{{ 'SKILLS.eyebrow' | t }}</p><h1 id="skills-title">{{ 'SKILLS.title' | t }}</h1></div></header>
       @if (skillGroups().length) {
         <div class="skill-groups">
           @for (group of skillGroups(); track group.category; let categoryIndex = $index) {
-            <section class="skill-category" [style.--category-index]="categoryIndex" [attr.aria-label]="group.category + ' skills'">
-              <header class="category-heading"><h2>{{ group.category }}</h2><span>{{ group.skills.length }} {{ group.skills.length === 1 ? 'skill' : 'skills' }}</span></header>
+            <section class="skill-category" [style.--category-index]="categoryIndex" [attr.aria-label]="group.category + ' ' + ('SKILLS.skills' | t)">
+              <header class="category-heading"><h2>{{ ('SKILLS.categories.' + (group.category || '').toLowerCase()) | t:group.category }}</h2><span>{{ group.skills.length }} {{ (group.skills.length === 1 ? 'SKILLS.skill' : 'SKILLS.skills') | t }}</span></header>
               <div class="technology-grid">
                 @for (skill of group.skills; track skill.id; let index = $index) {
                   <article class="technology-card" [style.--item-index]="index">
@@ -19,7 +19,7 @@
                       @else { <span>{{ iconLabel(skill.icon) }}</span> }
                     </span>
                     <span class="technology-copy"><strong>{{ skill.name }}</strong>@if (skill.level) { <small>{{ skill.level }}</small> }</span>
-                    @if (externalUrl(skill.url); as url) { <a class="technology-link" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Visit ' + (skill.name || 'skill') + ' website (opens in a new tab)'" title="Open website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></svg></a> }
+                    @if (externalUrl(skill.url); as url) { <a class="technology-link" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="('SKILLS.visitSite' | t).replace('{name}', skill.name || ('SKILLS.skill' | t))" [attr.title]="'SKILLS.openWebsite' | t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></svg></a> }
                   </article>
                 }
               </div>
@@ -27,7 +27,7 @@
           }
         </div>
       } @else {
-        <div class="career-empty"><span class="empty-mark" aria-hidden="true">✳</span><div><h2>No skills yet</h2><p>There are no skills to display yet.</p></div></div>
+        <div class="career-empty"><span class="empty-mark" aria-hidden="true">✳</span><div><h2>{{ 'SKILLS.emptyTitle' | t }}</h2><p>{{ 'SKILLS.emptyText' | t }}</p></div></div>
       }
     </section>
   }

@@ -5,10 +5,11 @@ import { ProfileService } from '../../profile/data-access/profile.service';
 import { profileErrorMessage } from '../../profile/data-access/profile-error';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
+import { ContentTranslatePipe, TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 @Component({
   selector: 'app-about',
-  imports: [ProfileImage],
+  imports: [ProfileImage, TranslatePipe, ContentTranslatePipe],
   templateUrl: './about.html',
 })
 export class About {

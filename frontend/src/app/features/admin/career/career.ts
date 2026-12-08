@@ -8,6 +8,8 @@ import { CareerService } from '../../career/data-access/career.service';
 import { Education, Experience, Skill } from '../../career/data-access/career.models';
 import { TechnologyIconPicker } from '../../../shared/technology-icon-picker/technology-icon-picker';
 import { findTechnologyIcon } from '../../../shared/technology-icon-picker/technology-icons';
+import { ContentTranslatePipe, TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { I18nService } from '../../../core/i18n/i18n.service';
 
 type CareerTab = 'skills' | 'experience' | 'education';
 type DeleteTarget = { type: CareerTab; id: number; name: string };
@@ -15,10 +17,11 @@ const OPTIONAL_HTTP_URL = /^(?:https?:\/\/[^\s]+)?$/;
 
 @Component({
   selector: 'app-admin-career',
-  imports: [ReactiveFormsModule, TechnologyIconPicker],
+  imports: [ReactiveFormsModule, TechnologyIconPicker, TranslatePipe, ContentTranslatePipe],
   templateUrl: './career.html',
 })
 export class AdminCareer {
+  readonly i18n = inject(I18nService);
   private readonly api = inject(CareerService);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly route = inject(ActivatedRoute);
@@ -30,9 +33,9 @@ export class AdminCareer {
   private returnFocusTarget: HTMLElement | null = null;
 
   readonly tabs: { id: CareerTab; label: string }[] = [
-    { id: 'skills', label: 'Skills' },
-    { id: 'experience', label: 'Experience' },
-    { id: 'education', label: 'Education' },
+    { id: 'skills', label: 'ADMIN.tabSkills' },
+    { id: 'experience', label: 'ADMIN.tabExperience' },
+    { id: 'education', label: 'ADMIN.tabEducation' },
   ];
   readonly activeTab = signal<CareerTab>('skills');
   readonly skills = signal<Skill[]>([]);
@@ -255,7 +258,7 @@ export class AdminCareer {
   }
 
   dateRange(start: string | null, end: string | null, current: boolean | null): string {
-    return `${this.formatDate(start)} — ${current ? 'Present' : this.formatDate(end)}`;
+    return `${this.formatDate(start)} — ${current ? this.i18n.translate('EXPERIENCES.present') : this.formatDate(end)}`;
   }
   iconLabel(value: string | null): string { return value?.trim().slice(0, 2).toUpperCase() || '✳'; }
   technologyIcon(value: string | null) { return value ? findTechnologyIcon(value) : undefined; }
@@ -280,7 +283,7 @@ export class AdminCareer {
   }
   private formatDate(value: string | null): string {
     if (!value) return '';
-    return new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+    return new Intl.DateTimeFormat(this.i18n.locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
   }
   private rememberFocus(): void {
     const active = this.document.activeElement;

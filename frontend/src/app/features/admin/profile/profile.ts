@@ -8,13 +8,16 @@ import { ProfileService } from '../../profile/data-access/profile.service';
 import { profileErrorMessage } from '../../profile/data-access/profile-error';
 import { optionalHttpUrlValidator } from '../../profile/data-access/profile.validators';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { I18nService } from '../../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-profile',
-  imports: [DatePipe, ReactiveFormsModule, ProfileImage],
+  imports: [DatePipe, ReactiveFormsModule, ProfileImage, TranslatePipe],
   templateUrl: './profile.html',
 })
 export class Profile implements OnDestroy {
+  readonly i18n = inject(I18nService);
   private readonly formBuilder = inject(FormBuilder).nonNullable;
   private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);

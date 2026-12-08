@@ -1,13 +1,14 @@
 import { Component, ElementRef, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { Project } from './data-access/project.models';
 import { ProjectService } from './data-access/project.service';
+import { TranslatePipe, ContentTranslatePipe } from '../../../core/i18n/translate.pipe';
 
 type ProjectModal = 'demo' | 'github' | 'description';
 interface CarouselSlide { key: string; project: Project; index: number; clone: boolean; }
 
 @Component({
   selector: 'app-projects',
-  imports: [],
+  imports: [TranslatePipe, ContentTranslatePipe],
   templateUrl: './projects.html',
   styleUrl: './projects.scss',
 })

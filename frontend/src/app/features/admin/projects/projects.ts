@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { finalize } from 'rxjs';
 import { Project } from '../../public/projects/data-access/project.models';
 import { ProjectMediaResponse, ProjectService, ProjectWriteRequest } from '../../public/projects/data-access/project.service';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 type MediaKind = 'image' | 'video';
 type UploadPhase = 'uploading' | 'processing' | 'success' | 'error';
@@ -26,7 +27,7 @@ type ProjectForm = FormGroup<{
 
 @Component({
   selector: 'app-admin-projects',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, TranslatePipe],
   templateUrl: './projects.html',
   styleUrl: './projects.scss',
 })

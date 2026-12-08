@@ -8,13 +8,14 @@ import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ProfileImage } from '../../../shared/components/profile-image/profile-image';
 import { ResumePdfViewerService } from './resume-pdf-viewer.service';
 import { StartupSplashService } from '../../../core/startup/startup-splash.service';
+import { ContentTranslatePipe, TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 const RESUME_ORIGIN = 'https://res.cloudinary.com';
 const RESUME_PATH = /^\/([^/]+)\/raw\/upload\/(?:v\d+\/)?khalil-portfolio\/profile\/cv\/cv-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.pdf$/i;
 
 @Component({
   selector: 'app-home',
-  imports: [ProfileImage],
+  imports: [ProfileImage, TranslatePipe, ContentTranslatePipe],
   providers: [ResumePdfViewerService],
   templateUrl: './home.html',
 })

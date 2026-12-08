@@ -1,44 +1,44 @@
 <ng-container>
 <section class="home-page" aria-labelledby="home-title">
   @if (loading()) {
-    <div class="page-state loading-state" role="status"><span class="state-spinner" aria-hidden="true"></span><span>Chargement du profil…</span></div>
+    <div class="page-state loading-state" role="status"><span class="state-spinner" aria-hidden="true"></span><span>{{ 'HOME.loadingProfile' | t }}</span></div>
   } @else if (errorMessage()) {
     <div class="page-state error-state" role="alert">
       <p>{{ errorMessage() }}</p>
-      <button class="button button-secondary" type="button" (click)="loadProfile()">Réessayer</button>
+      <button class="button button-secondary" type="button" (click)="loadProfile()">{{ 'COMMON.retry' | t }}</button>
     </div>
   } @else if (profile(); as profile) {
     <div class="home-hero">
       <div class="home-ambience" aria-hidden="true"><span class="ambient-glow"></span><svg class="hero-waves" viewBox="0 0 1440 180" preserveAspectRatio="none"><path d="M0 115c175-55 270 67 460 17s265-65 443-16 324 49 537-11"/><path d="M0 143c211-51 298 48 490 16s272-57 460-18 316 31 490-9"/></svg></div>
       <div class="hero-copy">
-        <p class="eyebrow hero-reveal"><span></span> Portfolio personnel</p>
+        <p class="eyebrow hero-reveal"><span></span> {{ 'HOME.portfolio' | t }}</p>
         <h1 id="home-title">
           <span class="hero-name hero-reveal">{{ fullName(profile) || 'Khalil Dridi' }}</span>
-          <span class="hero-title hero-reveal">{{ profile.professionalTitle || 'Software Engineer' }}</span>
+          <span class="hero-title hero-reveal">{{ profile.professionalTitle ? (profile.professionalTitle | contentT:'PROFILE':'profile':'professionalTitle') : ('HOME.softwareEngineer' | t) }}</span>
         </h1>
-        <p class="hero-biography hero-reveal">{{ profile.biography || 'Engineering student passionate about software development, backend engineering and DevOps.' }}</p>
+        <p class="hero-biography hero-reveal">{{ profile.biography ? (profile.biography | contentT:'PROFILE':'profile':'biography') : ('HOME.bioFallback' | t) }}</p>
 
         <div class="hero-status hero-reveal" [class.is-available]="profile.availability">
           <span class="status-indicator" aria-hidden="true"></span>
-          <span>{{ profile.availability ? 'Disponible pour de nouvelles opportunités' : 'Non disponible actuellement' }}</span>
+          <span>{{ (profile.availability ? 'HOME.available' : 'HOME.unavailable') | t }}</span>
         </div>
 
         <div class="hero-actions hero-reveal">
           @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName)) {
             <button class="button button-secondary resume-preview-trigger" type="button" (click)="openResumePreview(profile)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-              <span>Inspecter le CV</span>
+              <span>{{ 'HOME.previewResume' | t }}</span>
             </button>
           }
           @if (profile.githubUrl || profile.linkedinUrl) {
-            <nav class="hero-socials" aria-label="Réseaux professionnels">
+            <nav class="hero-socials" [attr.aria-label]="'HOME.socialLinks' | t">
               @if (profile.githubUrl) {
-                <a class="social-icon-button" [href]="profile.githubUrl" target="_blank" rel="noopener noreferrer" aria-label="GitHub — ouvre dans un nouvel onglet" title="GitHub">
+                <a class="social-icon-button" [href]="profile.githubUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'COMMON.openNewTab' | t" title="GitHub">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.7c3-.3 6.1-1.5 6.1-6.7a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.2-.4-3.7 1.4a13 13 0 0 0-6.7 0C5.8 1.1 4.6 1.5 4.6 1.5a4.8 4.8 0 0 0-.1 3.6 5.2 5.2 0 0 0-1.4 3.6c0 5.2 3.1 6.4 6.1 6.7a3.4 3.4 0 0 0-.9 2.7V22"/></svg>
                 </a>
               }
               @if (profile.linkedinUrl) {
-                <a class="social-icon-button" [href]="profile.linkedinUrl" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn — ouvre dans un nouvel onglet" title="LinkedIn">
+                <a class="social-icon-button" [href]="profile.linkedinUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'COMMON.openNewTab' | t" title="LinkedIn">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v10M5 5v.01M10 19v-6a4 4 0 0 1 8 0v6m-8-6v6"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
                 </a>
               }
@@ -53,7 +53,7 @@
         <span class="hero-frame hero-frame-top" aria-hidden="true"></span>
         <app-profile-image class="hero-image" [imageUrl]="profile.profileImageUrl" [cacheVersion]="imageVersion()" [alt]="imageAlt(profile)" />
         <span class="hero-frame hero-frame-bottom" aria-hidden="true"></span>
-        <p class="location-chip"><span aria-hidden="true">⌖</span>{{ profile.location || 'Tunisia' }}</p>
+        <p class="location-chip"><span aria-hidden="true">⌖</span>{{ profile.location || ('HOME.locationFallback' | t) }}</p>
       </div>
     </div>
   }
@@ -63,31 +63,31 @@
   <dialog #resumeDialog class="resume-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="resume-modal-title" (click)="onDialogClick($event)" (cancel)="onDialogCancel($event)">
     <section class="resume-modal">
       <header class="resume-modal-header">
-        <div><p class="resume-modal-eyebrow">Document professionnel</p><h2 id="resume-modal-title">{{ resumeDocumentName() }}</h2></div>
-        <button class="resume-close" type="button" aria-label="Fermer l’aperçu du CV" (click)="closeResumePreview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <div><p class="resume-modal-eyebrow">{{ 'HOME.resumeDocument' | t }}</p><h2 id="resume-modal-title">{{ resumeDocumentName() }}</h2></div>
+        <button class="resume-close" type="button" [attr.aria-label]="'HOME.closeResume' | t" (click)="closeResumePreview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
       <div #resumeDocumentFrame class="resume-document-frame" aria-live="polite">
         <div #resumePages class="resume-pages"></div>
         @if (resumeLoading() && !resumeRendered()) {
-          <div class="resume-loader" role="status" aria-live="polite"><span class="resume-loader-mark" aria-hidden="true"></span><span>Loading your resume...</span></div>
+          <div class="resume-loader" role="status" aria-live="polite"><span class="resume-loader-mark" aria-hidden="true"></span><span>{{ 'HOME.loadingResume' | t }}</span></div>
         }
         @if (resumeError()) {
           <div class="resume-preview-error" role="alert"><p>{{ resumeError() }}</p><button class="resume-retry-button" type="button" (click)="retryResumePreview()">Réessayer</button></div>
         }
       </div>
       <footer class="resume-modal-footer">
-        <div class="resume-page-controls" aria-label="Navigation dans le CV">
-          <button type="button" class="resume-page-button" [disabled]="resumePage() <= 1 || !resumeRendered()" (click)="showResumePage(resumePage() - 1)" aria-label="Page précédente">‹</button>
-          <span>{{ resumePageCount() ? 'Page ' + resumePage() + ' / ' + resumePageCount() : 'Chargement des pages…' }}</span>
-          <button type="button" class="resume-page-button" [disabled]="!resumePageCount() || resumePage() >= resumePageCount() || !resumeRendered()" (click)="showResumePage(resumePage() + 1)" aria-label="Page suivante">›</button>
+        <div class="resume-page-controls" [attr.aria-label]="'HOME.resumeNavigation' | t">
+          <button type="button" class="resume-page-button" [disabled]="resumePage() <= 1 || !resumeRendered()" (click)="showResumePage(resumePage() - 1)" [attr.aria-label]="'HOME.previousPage' | t">‹</button>
+          <span>{{ resumePageCount() ? ('COMMON.page' | t) + ' ' + resumePage() + ' / ' + resumePageCount() : ('HOME.loadingPages' | t) }}</span>
+          <button type="button" class="resume-page-button" [disabled]="!resumePageCount() || resumePage() >= resumePageCount() || !resumeRendered()" (click)="showResumePage(resumePage() + 1)" [attr.aria-label]="'HOME.nextPage' | t">›</button>
         </div>
-        <div class="resume-zoom-controls" aria-label="Zoom du document">
-          <button type="button" class="resume-page-button" [disabled]="resumeZoom() <= 0.75" (click)="setResumeZoom(-0.25)" aria-label="Réduire le zoom">−</button>
+        <div class="resume-zoom-controls" [attr.aria-label]="'HOME.zoomDocument' | t">
+          <button type="button" class="resume-page-button" [disabled]="resumeZoom() <= 0.75" (click)="setResumeZoom(-0.25)" [attr.aria-label]="'HOME.reduceZoom' | t">−</button>
           <span>{{ (resumeZoom() * 100).toFixed(0) }}%</span>
-          <button type="button" class="resume-page-button" [disabled]="resumeZoom() >= 2" (click)="setResumeZoom(0.25)" aria-label="Augmenter le zoom">+</button>
+          <button type="button" class="resume-page-button" [disabled]="resumeZoom() >= 2" (click)="setResumeZoom(0.25)" [attr.aria-label]="'HOME.increaseZoom' | t">+</button>
         </div>
         @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName); as resumeUrl) {
-          <a class="resume-download-link" [href]="resumeUrl" [attr.download]="fullName(profile) ? fullName(profile) + '-CV' : 'CV'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Télécharger le CV</a>
+          <a class="resume-download-link" [href]="resumeUrl" [attr.download]="fullName(profile) ? fullName(profile) + '-CV' : 'CV'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>{{ 'HOME.downloadResume' | t }}</a>
         }
       </footer>
     </section>

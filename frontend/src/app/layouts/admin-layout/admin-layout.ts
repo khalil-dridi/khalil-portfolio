@@ -2,10 +2,12 @@ import { Component } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ThemeControls } from '../../shared/components/theme-controls/theme-controls';
+import { LanguageSwitcher } from '../../shared/components/language-switcher/language-switcher';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemeControls],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemeControls, LanguageSwitcher, TranslatePipe],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })
@@ -23,6 +25,12 @@ export class AdminLayout {
       '/admin/career': 'Career',
     };
     return titles[path] ?? 'Administration';
+  }
+
+  get pageTitleKey(): string {
+    const path = this.router.url.split('?')[0].replace(/\/$/, '');
+    const titles: Record<string, string> = { '/admin/profile': 'ADMIN.profile', '/admin/projects': 'ADMIN.projects', '/admin/career': 'ADMIN.career' };
+    return titles[path] ?? 'NAV.admin';
   }
 
   closeMenu(): void {

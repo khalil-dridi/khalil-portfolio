@@ -1,12 +1,15 @@
-import { AfterViewInit, Component, ElementRef, ViewChild, computed, input, output, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, ViewChild, computed, inject, input, output, signal } from '@angular/core';
 import { TECHNOLOGY_CATEGORIES, TECHNOLOGY_ICONS, TechnologyIcon, findTechnologyIcon } from './technology-icons';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { I18nService } from '../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-technology-icon-picker',
-  imports: [],
+  imports: [TranslatePipe],
   templateUrl: './technology-icon-picker.html',
 })
 export class TechnologyIconPicker implements AfterViewInit {
+  readonly i18n = inject(I18nService);
   @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
   @ViewChild('dialog') private dialog?: ElementRef<HTMLElement>;
 
@@ -26,6 +29,11 @@ export class TechnologyIconPicker implements AfterViewInit {
     );
   });
   readonly previewIcon = computed(() => findTechnologyIcon(this.draftId()));
+
+  categoryLabel(category: string): string {
+    const slug = category.toLowerCase().replaceAll(' ', '-');
+    return this.i18n.translate(`TECHNOLOGY.categories.${slug}`, category);
+  }
 
   constructor() {
     this.draftId.set(this.selectedIcon());

@@ -16,50 +16,51 @@
     </svg>
   </div>
   @if (menuOpen) {
-    <button class="drawer-backdrop" type="button" aria-label="Fermer le menu" (click)="closeMenu()"></button>
+    <button class="drawer-backdrop" type="button" [attr.aria-label]="'NAV.closeMenu' | t" (click)="closeMenu()"></button>
   }
 
-  <aside class="app-sidebar" aria-label="Navigation principale">
-    <a class="app-brand" routerLink="/" (click)="closeMenu()" aria-label="Khalil Portfolio, accueil">
+  <aside class="app-sidebar" [attr.aria-label]="'NAV.navigation' | t">
+    <a class="app-brand" routerLink="/" (click)="closeMenu()" [attr.aria-label]="'COMMON.portfolio' | t">
       <span class="app-brand-mark" aria-hidden="true">K</span>
       <span class="app-brand-name">Khalil<span>Portfolio</span></span>
     </a>
 
     <div class="sidebar-intro">
       <span class="sidebar-kicker">DESIGN & ENGINEERING</span>
-      <span class="sidebar-section-label">Navigation</span>
+      <span class="sidebar-section-label">{{ 'NAV.navigation' | t }}</span>
     </div>
     <nav class="app-nav" id="public-navigation">
       <a class="app-nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>{{ 'NAV.home' | t }}</span>
       </a>
       <a class="app-nav-link" routerLink="/about" routerLinkActive="active" (click)="closeMenu()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>About</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span>{{ 'NAV.about' | t }}</span>
       </a>
       <a class="app-nav-link" routerLink="/career" routerLinkActive="active" (click)="closeMenu()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg><span>Skills</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg><span>{{ 'NAV.skills' | t }}</span>
       </a>
       <a class="app-nav-link" routerLink="/projects" routerLinkActive="active" (click)="closeMenu()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5m8-5v5"/></svg><span>Portfolio</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5m8-5v5"/></svg><span>{{ 'NAV.projects' | t }}</span>
       </a>
       <a class="app-nav-link" routerLink="/contact" routerLinkActive="active" (click)="closeMenu()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>Contact</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>{{ 'NAV.contact' | t }}</span>
       </a>
     </nav>
 
     <div class="app-sidebar-footer">
       <span class="status-dot" aria-hidden="true"></span>
-      <span>Portfolio personnel</span>
+      <span>{{ 'HOME.portfolio' | t }}</span>
       <small>© {{ year }} Khalil Dridi</small>
     </div>
   </aside>
 
   <div class="app-main-column">
     <header class="app-header">
-      <button class="menu-toggle" type="button" (click)="menuOpen = !menuOpen" [attr.aria-expanded]="menuOpen" aria-controls="public-navigation" [attr.aria-label]="menuOpen ? 'Fermer la navigation' : 'Ouvrir la navigation'">
+      <button class="menu-toggle" type="button" (click)="menuOpen = !menuOpen" [attr.aria-expanded]="menuOpen" aria-controls="public-navigation" [attr.aria-label]="(menuOpen ? 'NAV.closeMenu' : 'NAV.openMenu') | t">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
-      <div class="header-context"><span class="context-overline">ESPACE PERSONNEL</span><span class="context-path">Khalil Dridi <i>/</i> Portfolio</span></div>
+      <div class="header-context"><span class="context-overline">{{ 'HOME.portfolio' | t }}</span><span class="context-path">Khalil Dridi <i>/</i> Portfolio</span></div>
+      <app-language-switcher />
       <app-theme-controls />
     </header>
 

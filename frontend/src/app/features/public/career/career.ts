@@ -3,11 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CareerResponse, Skill } from '../../career/data-access/career.models';
 import { CareerService } from '../../career/data-access/career.service';
 import { findTechnologyIcon, TechnologyIcon } from '../../../shared/technology-icon-picker/technology-icons';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 
 interface SkillGroup { category: string; skills: Skill[]; }
 
 @Component({
   selector: 'app-career',
+  imports: [TranslatePipe],
   templateUrl: './career.html',
 })
 export class Career {
