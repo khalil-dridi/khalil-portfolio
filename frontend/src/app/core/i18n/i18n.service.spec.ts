@@ -73,10 +73,13 @@ describe('DynamicContentTranslationService', () => {
     document.documentElement.lang = previousDocumentLanguage;
   });
 
-  it('keeps the database value in French and falls back when no English mapping exists', () => {
+  it('uses project IDs for English lookup and falls back to original API copy when unmapped', () => {
     const original = 'Description from the database';
-    expect(content.translate('projects', 987654, 'description', original)).toBe(original);
+    expect(content.translate('PROJECTS', 987654, 'description', original)).toBe(original);
     i18n.setLanguage('en');
-    expect(content.translate('projects', 987654, 'description', original)).toBe(original);
+    expect(content.translate('PROJECTS', 987654, 'description', original)).toBe(original);
+    expect(content.translate('PROJECTS', '987654', 'title', 'Project from the API')).toBe('Project from the API');
+    expect(content.translate('PROJECTS', null, 'description', original)).toBe(original);
+    expect(content.translate('PROJECTS', 987654, 'description', '')).toBe('');
   });
 });

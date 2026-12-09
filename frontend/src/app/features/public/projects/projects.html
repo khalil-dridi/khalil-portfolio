@@ -32,7 +32,7 @@
               <span class="cover-index" aria-hidden="true">{{ (index + 1).toString().padStart(2, '0') }} <i></i> {{ projects().length.toString().padStart(2, '0') }}</span>
             </div>
             <div class="project-content">
-              <div class="project-copy"><p class="project-kicker">{{ 'PROJECTS.selectedProject' | t }}</p><h2>{{ project.title | contentT:'PROJECTS':project.id:'title' }}</h2><p class="project-description">{{ project.description | contentT:'PROJECTS':project.id:'description' }}</p>
+              <div class="project-copy"><p class="project-kicker">{{ 'PROJECTS.selectedProject' | t }}</p><h2>{{ project.title | contentT:'PROJECTS':project.id:'title' }}</h2>
                 @if (technologies(project).length) { <ul class="technology-list card-technologies" [attr.aria-label]="'PROJECTS.mainTechnologies' | t">@for (technology of technologies(project).slice(0, 3); track technology) { <li>{{ technology }}</li> } @if (technologies(project).length > 3) { <li class="more-technologies">+{{ technologies(project).length - 3 }}</li> }</ul> }
               </div>
               <div class="project-actions" [attr.aria-label]="'PROJECTS.actions' | t">

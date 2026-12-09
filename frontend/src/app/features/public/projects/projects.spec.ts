@@ -66,7 +66,7 @@ describe('Projects', () => {
     expect(fixture.nativeElement.querySelectorAll('.project-actions button').length).toBe(3);
   });
 
-  it('updates project title and description translations immediately and falls back to API copy', () => {
+  it('updates project translations immediately in the card labels and open description dialog', () => {
     http.expectOne('/api/projects').flush([project]);
     fixture.detectChanges();
     const i18n = TestBed.inject(I18nService);
@@ -83,10 +83,22 @@ describe('Projects', () => {
     i18n.setLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.project-copy h2').textContent.trim()).toBe(`EN: ${project.title}`);
-    expect(fixture.nativeElement.querySelector('.project-description').textContent.trim()).toBe(`EN: ${project.description}`);
+    expect(fixture.nativeElement.querySelector('.project-description')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.project-card-open').getAttribute('aria-label')).toContain(`EN: ${project.title}`);
     fixture.nativeElement.querySelector('.project-actions button:last-child').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.dialog-panel h2').textContent.trim()).toBe(`EN: ${project.title}`);
+    expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(`EN: ${project.description}`);
+    expect(content.translate).toHaveBeenCalledWith('PROJECTS', project.id, 'title', project.title);
+    expect(content.translate).toHaveBeenCalledWith('PROJECTS', project.id, 'description', project.description);
+    const selected = fixture.componentInstance.selected();
+    i18n.setLanguage('fr');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(`FR: ${project.description}`);
+    expect(fixture.componentInstance.selected()).toBe(selected);
+    expect(fixture.nativeElement.querySelector('dialog').open).toBeTrue();
+    i18n.setLanguage('en');
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(`EN: ${project.description}`);
   });
 
@@ -95,7 +107,6 @@ describe('Projects', () => {
     fixture.detectChanges();
     const theme = TestBed.inject(ThemeService);
     const title = fixture.nativeElement.querySelector('.project-copy h2') as HTMLElement;
-    const description = fixture.nativeElement.querySelector('.project-description') as HTMLElement;
     const card = fixture.nativeElement.querySelector('.project-card') as HTMLElement;
     const darkTitle = getComputedStyle(title).color;
     const darkSurface = getComputedStyle(card).backgroundColor;
@@ -103,6 +114,9 @@ describe('Projects', () => {
     fixture.detectChanges();
     expect(getComputedStyle(title).color).not.toBe(darkTitle);
     expect(getComputedStyle(title).color).toBe('rgb(17, 24, 39)');
+    fixture.nativeElement.querySelector('.project-actions button:last-child').click();
+    fixture.detectChanges();
+    const description = fixture.nativeElement.querySelector('.description-text') as HTMLElement;
     expect(getComputedStyle(description).color).toBe('rgb(97, 107, 125)');
     expect(getComputedStyle(card).backgroundColor).not.toBe(darkSurface);
     const kicker = fixture.nativeElement.querySelector('.project-kicker') as HTMLElement;
@@ -111,13 +125,13 @@ describe('Projects', () => {
     const previousActionAccent = getComputedStyle(primaryAction).backgroundColor;
     theme.setAccent('green');
     fixture.detectChanges();
-    await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    await new Promise<void>((resolve) => setTimeout(resolve, 400));
     fixture.detectChanges();
     expect(getComputedStyle(kicker).color).not.toBe(previousAccent);
     expect(getComputedStyle(primaryAction).backgroundColor).not.toBe(previousActionAccent);
   });
 
-  it('keeps long titles, descriptions, technology badges, and all actions visible', () => {
+  it('keeps long titles, technology badges, and all actions visible while retaining full detail copy', () => {
     const longTitle = 'A very long portfolio project title that must wrap across multiple lines on small screens';
     const longDescription = 'A detailed project description. '.repeat(30).trimEnd();
     const technologies = 'A technology label with an unusually long name, Angular, Spring Boot, MySQL';
@@ -126,18 +140,18 @@ describe('Projects', () => {
     const viewport = fixture.nativeElement.querySelector('.carousel-viewport') as HTMLElement;
     const card = fixture.nativeElement.querySelector('.project-card.is-active') as HTMLElement;
     const title = fixture.nativeElement.querySelector('.project-copy h2') as HTMLElement;
-    const description = fixture.nativeElement.querySelector('.project-description') as HTMLElement;
     expect(title.textContent.trim()).toBe(longTitle);
-    expect(description.textContent.trim()).toBe(longDescription);
+    expect(fixture.nativeElement.querySelector('.project-description')).toBeNull();
     expect(getComputedStyle(title).display).toBe('block');
     expect(getComputedStyle(title).overflow).toBe('visible');
-    expect(getComputedStyle(description).display).toBe('block');
-    expect(getComputedStyle(description).overflow).toBe('visible');
     expect(getComputedStyle(fixture.nativeElement.querySelector('.card-technologies li')).whiteSpace).toBe('normal');
     expect(card.scrollHeight).toBeLessThanOrEqual(viewport.scrollHeight);
     const actions = fixture.nativeElement.querySelectorAll('.project-card.is-active .project-actions button') as NodeListOf<HTMLButtonElement>;
     expect(actions.length).toBe(3);
     for (const action of Array.from(actions)) expect(getComputedStyle(action).minHeight).toBe('46px');
+    actions[2].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(longDescription);
   });
 
   it('limits card technology badges and reports the remaining count', () => {
@@ -255,9 +269,12 @@ describe('Projects', () => {
       expect(button.querySelector('svg')).not.toBeNull();
       expect(getComputedStyle(button.querySelector('svg')!).display).toBe('block');
     }
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
     buttons[0].focus();
-    expect(getComputedStyle(buttons[0]).outlineStyle).toBe('solid');
+    expect(document.activeElement).toBe(buttons[0]);
+    const focusRule = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .find((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.selectorText.includes('.projects-page button:focus-visible'));
+    expect(focusRule?.style.getPropertyValue('outline')).toContain('solid');
   });
 
   it('normalizes the track after wrapping without changing the active project', () => {

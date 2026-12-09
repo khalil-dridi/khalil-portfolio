@@ -28,6 +28,28 @@ describe('TechnologyIconPicker', () => {
     expect(fixture.nativeElement.textContent).toContain('MySQL');
   });
 
+  it('searches and selects Android Studio and SonarQube with their stored identifiers', () => {
+    const emitted: string[] = [];
+    fixture.componentInstance.iconSelected.subscribe((value) => emitted.push(value));
+    const search: HTMLInputElement = fixture.nativeElement.querySelector('.picker-search input');
+
+    search.value = 'Android Studio';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.picker-icon-option') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.picker-confirm') as HTMLButtonElement).click();
+    expect(emitted.at(-1)).toBe('androidstudio');
+
+    search.value = 'SonarQube';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.picker-icon-option') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.picker-confirm') as HTMLButtonElement).click();
+    expect(emitted.at(-1)).toBe('sonarqube');
+  });
+
   it('filters categories and confirms the selected identifier', () => {
     const emitted: string[] = [];
     fixture.componentInstance.iconSelected.subscribe((value) => emitted.push(value));
@@ -84,6 +106,7 @@ describe('TechnologyIconPicker', () => {
     const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')];
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
+    const activeElementDescriptor = Object.getOwnPropertyDescriptor(document, 'activeElement');
     Object.defineProperty(document, 'activeElement', { configurable: true, get: () => last });
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     spyOn(tab, 'preventDefault');
@@ -97,7 +120,8 @@ describe('TechnologyIconPicker', () => {
     spyOn(last, 'focus');
     fixture.componentInstance.onDialogKeydown(shiftTab);
     expect(shiftTab.preventDefault).toHaveBeenCalled();
-    Object.defineProperty(document, 'activeElement', Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')!);
+    if (activeElementDescriptor) Object.defineProperty(document, 'activeElement', activeElementDescriptor);
+    else Reflect.deleteProperty(document, 'activeElement');
 
     const search: HTMLInputElement = fixture.nativeElement.querySelector('.picker-search input');
     search.value = 'zzzz-not-a-technology';
