@@ -60,10 +60,9 @@
 .resume-page.is-rendered .resume-pdf-canvas { opacity: 1; }
 .resume-loader { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #11151d; color: #f4f6fb; font-size: 13px; letter-spacing: .035em; transition: opacity .3s ease, visibility .3s ease; }
 .resume-loader-mark { width: 48px; height: 48px; border: 2px solid rgb(255 255 255 / 12%); border-top-color: var(--color-primary); border-right-color: var(--color-primary); border-radius: 50%; box-shadow: 0 0 22px var(--color-primary-shadow); animation: resume-loader-spin .9s linear infinite; }
-.resume-fallback { position: absolute; z-index: 3; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; gap: 10px; padding: 12px; background: #11151d; color: #f4f6fb; text-align: center; }
+.resume-fallback { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 16px; background: #11151d; color: #f4f6fb; text-align: center; }
 .resume-fallback > p { margin: 0; font-size: 12px; }
-.resume-native-viewer { width: min(100%, 900px); min-height: 0; height: 100%; border: 0; border-radius: 8px; background: #fff; }
-.resume-native-open { color: #fff; font-size: 12px; text-underline-offset: 3px; }
+.resume-native-open { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 9px; color: #fff; font-size: 12px; text-align: center; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .resume-retry-button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: var(--color-primary); color: white; font-weight: 700; cursor: pointer; }
 .resume-fallback ~ .resume-loader { visibility: hidden; opacity: 0; }
 .hero-socials { display: flex; align-items: center; gap: 10px; }

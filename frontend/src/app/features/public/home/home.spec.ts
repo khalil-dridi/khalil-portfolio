@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DomSanitizer } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Home } from './home';
 import { PdfJsAdapter } from './pdfjs.adapter';
@@ -131,6 +132,7 @@ describe('Home', () => {
     fixture.componentInstance.openResumePreview();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('iframe')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.resume-native-open')).toBeNull();
     expect(fixture.nativeElement.querySelector('.resume-download-link')).toBeNull();
   });
 
@@ -296,6 +298,8 @@ describe('Home', () => {
     });
     fixture.detectChanges();
     const home = fixture.componentInstance;
+    const bypass = spyOn(TestBed.inject(DomSanitizer), 'bypassSecurityTrustResourceUrl')
+      .and.throwError('The CV preview must not bypass Angular URL sanitization');
     pdfJs.getDocument.and.callFake(() => ({
       promise: Promise.reject(new Error('network')),
       destroy: () => Promise.resolve(),
@@ -311,8 +315,12 @@ describe('Home', () => {
     expect(home.resumePageCount()).toBe(0);
     expect(fixture.nativeElement.querySelector('.resume-loader')).toBeNull();
     expect(fixture.nativeElement.querySelector('.resume-page-controls').textContent).toContain('Navigation des pages indisponible');
-    expect(fixture.nativeElement.querySelector('.resume-native-viewer')?.getAttribute('src')).toBe(accepted);
-    expect(fixture.nativeElement.querySelector('.resume-native-open')?.getAttribute('href')).toBe(accepted);
+    const nativeLink = fixture.nativeElement.querySelector('.resume-native-open') as HTMLAnchorElement;
+    expect(nativeLink).not.toBeNull();
+    expect(nativeLink.getAttribute('href')).toBe(accepted);
+    expect(nativeLink.target).toBe('_blank');
+    expect(nativeLink.rel).toBe('noopener noreferrer');
+    expect(bypass).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('.resume-download-link')).not.toBeNull();
     const frame = fixture.nativeElement.querySelector('.resume-document-frame') as HTMLElement;
     Object.defineProperty(frame, 'clientWidth', { configurable: true, value: 480 });
@@ -388,7 +396,8 @@ describe('Home', () => {
     expect(home.resumeRendered()).toBeFalse();
     expect(home.resumePageCount()).toBe(0);
     expect(fixture.nativeElement.querySelector('.resume-loader')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.resume-native-viewer')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.resume-native-open')?.getAttribute('href'))
+      .toBe(home.resumeDocumentUrl());
     for (const button of Array.from(fixture.nativeElement.querySelectorAll('.resume-modal-footer button')) as HTMLButtonElement[]) {
       expect(button.disabled).toBeTrue();
     }
