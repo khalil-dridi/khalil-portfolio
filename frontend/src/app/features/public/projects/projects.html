@@ -17,11 +17,14 @@
     <section class="project-carousel" tabindex="0" [attr.aria-label]="'PROJECTS.carousel' | t" aria-roledescription="carousel" (keydown)="keydown($event)" (pointerdown)="pointerDown($event)" (pointerup)="pointerUp($event)" (pointercancel)="pointerCancel()">
       <div #carouselViewport class="carousel-viewport">
         <div #carouselTrack class="carousel-track" [class.no-transition]="!trackTransitionEnabled()" [style.transform]="'translateX(' + trackOffset() + 'px)'" (transitionend)="trackTransitionEnd($event)">
-          @for (entry of renderedSlides(); track entry.key) {
-            <div class="carousel-slide" [class.slide-active]="!entry.clone && activeIndex() === entry.index" [class.slide-previous]="entry.index === (activeIndex() - 1 + projects().length) % projects().length" [class.slide-next]="entry.index === (activeIndex() + 1) % projects().length" [attr.aria-hidden]="entry.clone || activeIndex() !== entry.index" [attr.inert]="entry.clone || activeIndex() !== entry.index ? '' : null">
-              <article class="project-card" [class.is-active]="!entry.clone && activeIndex() === entry.index" [class.is-previous]="entry.index === (activeIndex() - 1 + projects().length) % projects().length" [class.is-next]="entry.index === (activeIndex() + 1) % projects().length" [attr.aria-roledescription]="'slide'" [attr.aria-label]="((entry.index + 1) + ' ' + ('COMMON.of' | t) + ' ' + projects().length + ': ' + (entry.project.title | contentT:'PROJECTS':entry.project.id:'title'))">
+          @for (entry of renderedSlides(); track entry.key; let slidePosition = $index) {
+            <div class="carousel-slide" [class.slide-active]="isTrackSlideActive(slidePosition)" [class.slide-previous]="isTrackSlidePrevious(slidePosition)" [class.slide-next]="isTrackSlideNext(slidePosition)" [attr.aria-hidden]="!isTrackSlideVisible(slidePosition)" [attr.inert]="isTrackSlideVisible(slidePosition) ? null : ''">
+              <article class="project-card" [class.is-active]="isTrackSlideActive(slidePosition)" [class.is-previous]="isTrackSlidePrevious(slidePosition)" [class.is-next]="isTrackSlideNext(slidePosition)" [attr.aria-roledescription]="'slide'" [attr.aria-label]="((entry.index + 1) + ' ' + ('COMMON.of' | t) + ' ' + projects().length + ': ' + (entry.project.title | contentT:'PROJECTS':entry.project.id:'title'))">
             @let project = entry.project;
             @let index = entry.index;
+            @if (isTrackSlideVisible(slidePosition)) {
+              <button class="project-card-open" type="button" [attr.aria-label]="('PROJECTS.details' | t) + ': ' + (project.title | contentT:'PROJECTS':project.id:'title')" (click)="openCard(project, $event)"></button>
+            }
             <div class="project-cover" [class.cover-fallback]="!mediaUrl(project.backgroundImageUrl)">
               @if (mediaUrl(project.backgroundImageUrl); as cover) { <img [src]="cover" [alt]="('PROJECTS.projectPreview' | t) + ': ' + (project.title | contentT:'PROJECTS':project.id:'title')" loading="lazy" decoding="async" /> }
               @else { <span class="cover-monogram" aria-hidden="true">{{ project.title.charAt(0) }}</span> }

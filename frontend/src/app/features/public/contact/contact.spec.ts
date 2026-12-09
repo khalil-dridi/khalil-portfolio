@@ -5,8 +5,10 @@ import { ProfileService } from '../../profile/data-access/profile.service';
 import { PublicProfile } from '../../profile/data-access/profile.models';
 import { ContactEmailService } from './contact-email.service';
 import { Contact } from './contact';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 
 describe('Contact', () => {
+  isolateTestLanguage('en');
   let fixture: ComponentFixture<Contact>;
   let profileApi: jasmine.SpyObj<ProfileService>;
   let emailApi: jasmine.SpyObj<ContactEmailService>;

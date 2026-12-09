@@ -70,6 +70,13 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "loadingPages": "Loading pages…",
+    "resumeLoadError": "The built-in viewer could not display the resume.",
+    "resumeInvalidLink": "The resume link is invalid.",
+    "resumeInvalidPdf": "The resume file is unavailable or unreadable.",
+    "resumeRenderError": "The built-in viewer could not render the resume.",
+    "resumeUnavailable": "Page navigation unavailable",
+    "nativeResumeTitle": "Native resume preview",
+    "openResumeInBrowser": "Open resume in browser",
     "zoomDocument": "Document zoom",
     "reduceZoom": "Zoom out",
     "increaseZoom": "Zoom in",
@@ -288,43 +295,43 @@
     "confirmRemoval": "CONFIRM REMOVAL",
     "deleteCareerItem": "Delete this item?",
     "removedFromCareer": "will be removed from the public career page.",
-    "deleting": "Deleting…"
-    ,"manageProjects": "Manage the projects visitors see on your portfolio."
-    ,"yourProjects": "Your projects"
-    ,"searchProjectsHelp": "Find a project by its title or description."
-    ,"searchProjects": "Search projects"
-    ,"noProjects": "No projects yet"
-    ,"addFirstProject": "Add your first project to feature it on your portfolio."
-    ,"noMatchingProjects": "No matching projects"
-    ,"tryProjectSearch": "Try another search term."
-    ,"cover": "Cover"
-    ,"noCover": "No cover image"
-    ,"video": "Video"
-    ,"image": "Image"
-    ,"added": "Added"
-    ,"missing": "Missing"
-    ,"noTechnologies": "No technologies listed"
-    ,"view": "View"
-    ,"description": "Description"
-    ,"optional": "Optional"
-    ,"title": "Title"
-    ,"titleRequired": "A title is required."
-    ,"titleMax": "The title is too long."
-    ,"descriptionRequired": "A description is required."
-    ,"descriptionMax": "The description is too long."
-    ,"projectTitlePlaceholder": "Enter a clear project title"
-    ,"projectDescriptionPlaceholder": "Describe the project, its purpose and your contribution"
-    ,"commaSeparated": "Separate technologies with commas."
-    ,"githubUrlInvalid": "Enter a valid GitHub URL."
-    ,"projectMedia": "Project media"
-    ,"imageRequirements": "JPG, PNG or WebP image."
-    ,"chooseImage": "Choose image"
-    ,"currentProjectCover": "Current project cover"
-    ,"selectedCoverPreview": "Selected cover preview"
-    ,"remove": "Remove"
-    ,"videoRequirements": "MP4 or WebM video."
-    ,"chooseVideo": "Choose video"
-    ,"projectFormHelp": "Add the details visitors need to understand this project."
+    "deleting": "Deleting…",
+    "manageProjects": "Manage the projects visitors see on your portfolio.",
+    "yourProjects": "Your projects",
+    "searchProjectsHelp": "Find a project by its title or description.",
+    "searchProjects": "Search projects",
+    "noProjects": "No projects yet",
+    "addFirstProject": "Add your first project to feature it on your portfolio.",
+    "noMatchingProjects": "No matching projects",
+    "tryProjectSearch": "Try another search term.",
+    "cover": "Cover",
+    "noCover": "No cover image",
+    "video": "Video",
+    "image": "Image",
+    "added": "Added",
+    "missing": "Missing",
+    "noTechnologies": "No technologies listed",
+    "view": "View",
+    "description": "Description",
+    "optional": "Optional",
+    "title": "Title",
+    "titleRequired": "A title is required.",
+    "titleMax": "The title is too long.",
+    "descriptionRequired": "A description is required.",
+    "descriptionMax": "The description is too long.",
+    "projectTitlePlaceholder": "Enter a clear project title",
+    "projectDescriptionPlaceholder": "Describe the project, its purpose and your contribution",
+    "commaSeparated": "Separate technologies with commas.",
+    "githubUrlInvalid": "Enter a valid GitHub URL.",
+    "projectMedia": "Project media",
+    "imageRequirements": "JPG, PNG or WebP image.",
+    "chooseImage": "Choose image",
+    "currentProjectCover": "Current project cover",
+    "selectedCoverPreview": "Selected cover preview",
+    "remove": "Remove",
+    "videoRequirements": "MP4 or WebM video.",
+    "chooseVideo": "Choose video",
+    "projectFormHelp": "Add the details visitors need to understand this project."
   },
   "PROFILE": {
     "title": "Profile",
@@ -406,7 +413,8 @@
     "current": "Currently working here",
     "description": "Description",
     "website": "Company website",
-    "empty": "No experience yet"
+    "empty": "No experience yet",
+    "present": "Present"
   },
   "AUTH": {
     "login": "Sign in",
@@ -442,6 +450,42 @@
     "light": "Light",
     "dark": "Dark",
     "accent": "Accent color",
-    "colors": { "red": "Red", "orange": "Orange", "green": "Green", "blue": "Blue", "pink": "Pink" }
+    "colors": {
+      "red": "Red",
+      "orange": "Orange",
+      "green": "Green",
+      "blue": "Blue",
+      "pink": "Pink"
+    }
+  },
+  "TECHNOLOGY": {
+    "library": "Technology library",
+    "title": "Choose an icon",
+    "help": "Search for a technology or browse the categories.",
+    "search": "Search technologies",
+    "searchPlaceholder": "Search by name…",
+    "noMatching": "No matching technologies",
+    "noIcon": "No icon selected",
+    "select": "Select",
+    "selectedIcon": "Selected icon",
+    "tryDifferent": "Try a different search term.",
+    "confirm": "Confirm",
+    "selected": "Selection preview",
+    "clear": "Clear selection",
+    "chooseHint": "Choose an icon to preview it.",
+    "categoriesLabel": "Technology categories",
+    "availableIcons": "Available icons",
+    "icon": "icon",
+    "icons": "icons",
+    "categories": {
+      "all-technologies": "All technologies",
+      "programming-languages": "Programming Languages",
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "databases": "Databases",
+      "devops-&-cloud": "DevOps & Cloud",
+      "tools": "Tools",
+      "mobile": "Mobile"
+    }
   }
 }

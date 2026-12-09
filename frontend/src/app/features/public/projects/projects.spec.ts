@@ -3,8 +3,10 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Project } from './data-access/project.models';
 import { Projects } from './projects';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 
 describe('Projects', () => {
+  isolateTestLanguage('en');
   let fixture: ComponentFixture<Projects>;
   let http: HttpTestingController;
 
@@ -70,7 +72,8 @@ describe('Projects', () => {
     const track: HTMLElement = fixture.nativeElement.querySelector('.carousel-track');
     expect(track.children.length).toBe(5); // Three projects plus boundary clones.
     expect(track.style.transform).toContain('translateX(');
-    expect(fixture.nativeElement.querySelectorAll('.carousel-slide[aria-hidden="true"]').length).toBe(4);
+    expect(fixture.nativeElement.querySelectorAll('.carousel-slide[aria-hidden="true"]').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.project-card-open').length).toBe(3);
     const activeImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-active .project-cover img');
     const sideImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-next .project-cover img');
     expect(getComputedStyle(activeImage).filter).toContain('blur(0px)');
@@ -204,6 +207,40 @@ describe('Projects', () => {
     expect(dialog.open).toBeFalse();
   });
 
+  it('opens the description from neighboring cards and maps clone previews to the matching project', () => {
+    http.expectOne('/api/projects').flush([
+      project,
+      { ...project, id: 8, title: 'Project Two' },
+      { ...project, id: 9, title: 'Project Three' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const cardTargets = fixture.nativeElement.querySelectorAll('.project-card-open') as NodeListOf<HTMLButtonElement>;
+    expect(cardTargets.length).toBe(3);
+    const previousClone = fixture.nativeElement.querySelector('.carousel-track > .carousel-slide:first-child .project-card-open') as HTMLButtonElement;
+    expect(previousClone).not.toBeNull();
+    previousClone.click();
+    fixture.detectChanges();
+    expect(component.selected()?.id).toBe(9);
+    expect(component.modal()).toBe('description');
+    component.close();
+    fixture.detectChanges();
+
+    const previousTarget = fixture.nativeElement.querySelector('.project-card.is-previous .project-card-open') as HTMLButtonElement;
+    previousTarget.click();
+    fixture.detectChanges();
+    expect(component.selected()?.id).toBe(9);
+    expect(component.modal()).toBe('description');
+    component.close();
+    fixture.detectChanges();
+
+    const activeTarget = fixture.nativeElement.querySelector('.project-card.is-active .project-card-open') as HTMLButtonElement;
+    activeTarget.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    fixture.detectChanges();
+    expect(component.selected()?.id).toBe(7);
+    expect(component.modal()).toBe('description');
+  });
+
   it('shows unavailable states for missing demo and repository links', () => {
     http.expectOne('/api/projects').flush([{ ...project, demoVideoUrl: null, githubUrl: null }]);
     fixture.detectChanges();
@@ -251,6 +288,22 @@ describe('Projects', () => {
     carousel.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', clientX: 10, bubbles: true }));
     expect(component.activeIndex()).toBe(3);
     component.pointerDown({ pointerType: 'mouse', clientX: 10, target: document.createElement('div') } as unknown as PointerEvent);
+  });
+
+  it('does not open a project after a touch swipe generated a click', () => {
+    http.expectOne('/api/projects').flush([project, { ...project, id: 8, title: 'Project Two' }]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const carousel: HTMLElement = fixture.nativeElement.querySelector('.project-carousel');
+    const surface = fixture.nativeElement.querySelector('.project-card-open') as HTMLButtonElement;
+    carousel.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: 200, bubbles: true }));
+    carousel.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', clientX: 100, bubbles: true }));
+    component.openCard(project, new MouseEvent('click', { detail: 1 }));
+    fixture.detectChanges();
+    expect(component.activeIndex()).toBe(1);
+    expect(component.selected()).toBeNull();
+    expect((fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBeFalse();
+    expect(surface).toBeTruthy();
   });
 
   it('normalizes media URLs and closes dialogs from the backdrop', () => {

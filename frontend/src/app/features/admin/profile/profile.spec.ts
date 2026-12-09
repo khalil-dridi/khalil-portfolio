@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdminProfile } from '../../profile/data-access/profile.models';
 import { Profile } from './profile';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 
 describe('Profile', () => {
+  isolateTestLanguage('fr');
   let fixture: ComponentFixture<Profile>;
   let component: Profile;
   let http: HttpTestingController;
@@ -46,14 +48,14 @@ describe('Profile', () => {
   afterEach(() => http.verify());
 
   it('loads the admin profile and initializes the form, including availability', () => {
-    expect(fixture.nativeElement.textContent).toContain('Chargement du profil');
+    expect(fixture.nativeElement.textContent).toContain('Chargement…');
     expect(component.completeness()).toBe(0);
     loadProfile();
     expect(component.profile()).toEqual(initialProfile);
     expect(component.form.controls.firstName.value).toBe('Ada');
     expect(component.form.controls.availability.value).toBeTrue();
     expect(component.form.pristine).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain('Profile Management');
+    expect(fixture.nativeElement.textContent).toContain('Gestion du profil');
     expect(fixture.nativeElement.textContent).toContain('Ada Lovelace');
     expect(fixture.nativeElement.textContent).toContain('100%');
   });

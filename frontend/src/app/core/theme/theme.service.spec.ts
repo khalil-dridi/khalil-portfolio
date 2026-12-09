@@ -10,12 +10,13 @@ describe('ThemeService', () => {
     TestBed.configureTestingModule({ providers: [ThemeService] });
   });
 
-  it('starts in light mode and switches to dark mode', () => {
+  it('defaults to dark mode for first-time visitors and switches to light mode', () => {
     const theme = TestBed.inject(ThemeService);
-    expect(theme.mode()).toBe('light');
-    theme.toggleMode();
     expect(theme.mode()).toBe('dark');
-    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(theme.accent()).toBe('red');
+    theme.toggleMode();
+    expect(theme.mode()).toBe('light');
+    expect(document.documentElement.dataset['theme']).toBe('light');
   });
 
   it('applies and persists the selected accent', () => {
@@ -33,5 +34,12 @@ describe('ThemeService', () => {
     const theme = TestBed.inject(ThemeService);
     expect(theme.mode()).toBe('dark');
     expect(theme.accent()).toBe('green');
+  });
+
+  it('restores a saved light preference', () => {
+    localStorage.setItem('portfolio-theme', 'light');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [ThemeService] });
+    expect(TestBed.inject(ThemeService).mode()).toBe('light');
   });
 });

@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { About } from './about';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 
 describe('About', () => {
+  isolateTestLanguage('fr');
   let fixture: ComponentFixture<About>;
   let http: HttpTestingController;
 

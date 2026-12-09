@@ -171,3 +171,20 @@
   .carousel-track { transition-duration: .01ms; }
   .projects-page .carousel-viewport .project-card { transition-duration: .01ms; }
 }
+
+/* The transparent surface target is a sibling of the card content, so action
+   buttons remain independently operable and no interactive elements nest. */
+.project-card { position: relative; }
+.project-card-open { position: absolute; z-index: 1; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.project-card-open:focus { outline: none; }
+.project-card-open:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 4px; }
+.project-card:has(.project-card-open:hover) { border-color: color-mix(in srgb, var(--color-primary) 68%, var(--color-border)); box-shadow: 0 0 0 1px var(--color-primary-soft), 0 0 30px var(--color-primary-shadow), 0 28px 76px rgb(0 0 0 / 45%); }
+.project-cover, .project-content { position: relative; z-index: 2; pointer-events: none; }
+.project-card .project-actions { position: relative; z-index: 3; pointer-events: none; }
+.project-card .project-actions button { pointer-events: auto; }
+.project-card.is-previous, .project-card.is-next,
+.projects-page .carousel-viewport .project-card.is-previous,
+.projects-page .carousel-viewport .project-card.is-next { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .project-card-open, .project-card { transition-duration: .01ms !important; }
+}

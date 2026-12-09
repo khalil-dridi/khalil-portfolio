@@ -1,9 +1,5 @@
 import { createPromiseTryPolyfill, installPromiseTry } from './polyfills';
 
-// Existing component specs assert the former English interface. The dedicated
-// i18n specs clear this preference when checking the French first-visit default.
-beforeEach(() => localStorage.setItem('portfolio-language', 'en'));
-
 describe('Promise.try compatibility', () => {
   it('preserves an implementation already present on the active Promise constructor', () => {
     const existing = () => Promise.resolve('existing');

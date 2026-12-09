@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, ElementRef, HostListener, ViewChild, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, ViewChild, computed, inject, signal } from '@angular/core';
+import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { ProfileService } from '../../profile/data-access/profile.service';
@@ -23,6 +24,7 @@ export class Home {
   private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly sanitizer = inject(DomSanitizer);
   readonly resumeReader = inject(ResumePdfViewerService);
   private readonly startupSplash = inject(StartupSplashService);
   readonly profile = signal<PublicProfile | null>(null);
@@ -31,6 +33,12 @@ export class Home {
   readonly imageVersion = signal<number | null>(null);
   readonly resumePreviewOpen = signal(false);
   readonly resumeDocumentUrl = signal('');
+  readonly resumeDocumentResource = computed<SafeResourceUrl | null>(() => {
+    const url = this.resumeDocumentUrl();
+    const cloudName = this.profile()?.cloudinaryCloudName;
+    const validatedUrl = this.validatedResumeUrl(url || null, cloudName);
+    return validatedUrl ? this.sanitizer.bypassSecurityTrustResourceUrl(validatedUrl) : null;
+  });
   readonly resumeDocumentName = signal('Curriculum vitæ');
   readonly resumeLoading = this.resumeReader.loading;
   readonly resumeError = this.resumeReader.error;

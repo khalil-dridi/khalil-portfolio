@@ -1,7 +1,9 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, isDevMode, signal } from '@angular/core';
 import { type PDFDocumentLoadingTask, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
 import { PdfJsAdapter } from './pdfjs.adapter';
+
+type PdfViewerErrorKind = 'network' | 'worker' | 'invalid-pdf' | 'render' | 'layout' | 'unknown';
 
 /** Owns PDF.js loading, page rendering, responsive sizing and reader recovery. */
 @Injectable()
@@ -16,6 +18,7 @@ export class ResumePdfViewerService {
   readonly pageCount = signal(0);
   readonly rendered = signal(false);
   readonly retrying = signal(false);
+  readonly errorKind = signal<PdfViewerErrorKind | null>(null);
   readonly zoom = signal(1);
 
   private pdf: PDFDocumentProxy | null = null;
@@ -32,6 +35,14 @@ export class ResumePdfViewerService {
   private frame?: HTMLElement;
   private pagesHost?: HTMLElement;
   private source = '';
+  private readonly onViewportResize = (): void => {
+    if (!this.pdf || !this.rendered()) return;
+    this.renderRequestId++;
+    this.cancelRenderTasks();
+    for (const page of this.renderedPages) this.clearCanvas(page);
+    this.renderedPages.clear();
+    void this.renderNearbyPages();
+  };
 
   constructor() {
     this.destroyRef.onDestroy(() => { void this.dispose(); });
@@ -44,11 +55,16 @@ export class ResumePdfViewerService {
     this.pagesHost = pagesHost;
     this.loading.set(true);
     this.error.set('');
+    this.errorKind.set(null);
     this.page.set(1);
     this.pageCount.set(0);
     this.rendered.set(false);
     this.zoom.set(1);
     this.observeViewport();
+    const view = this.document.defaultView;
+    view?.addEventListener('resize', this.onViewportResize, { passive: true });
+    view?.addEventListener('orientationchange', this.onViewportResize, { passive: true });
+    view?.visualViewport?.addEventListener('resize', this.onViewportResize, { passive: true });
     void this.loadDocument();
   }
 
@@ -56,6 +72,7 @@ export class ResumePdfViewerService {
     if (this.retrying()) return;
     this.retrying.set(true);
     this.error.set('');
+    this.errorKind.set(null);
     this.loading.set(true);
     this.rendered.set(false);
     this.page.set(1);
@@ -74,6 +91,10 @@ export class ResumePdfViewerService {
     this.renderRequestId++;
     this.pageObserver?.disconnect();
     this.resizeObserver?.disconnect();
+    const view = this.document.defaultView;
+    view?.removeEventListener('resize', this.onViewportResize);
+    view?.removeEventListener('orientationchange', this.onViewportResize);
+    view?.visualViewport?.removeEventListener('resize', this.onViewportResize);
     if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
     this.cancelRenderTasks();
     await this.destroyDocument();
@@ -108,9 +129,7 @@ export class ResumePdfViewerService {
   private async loadDocument(): Promise<void> {
     const requestId = ++this.requestId;
     if (!this.source) {
-      this.error.set('Le lien du CV n’est pas valide.');
-      this.loading.set(false);
-      this.retrying.set(false);
+      this.fail('invalid-pdf', 'HOME.resumeInvalidLink');
       return;
     }
     try {
@@ -127,17 +146,19 @@ export class ResumePdfViewerService {
       this.pageCount.set(pdf.numPages);
       if (!pdf.numPages) throw new Error('The PDF has no pages');
       this.makePageCanvases();
-      let firstPageRendered = false;
-      for (let attempt = 0; attempt < 30 && !firstPageRendered; attempt++) {
-        firstPageRendered = await this.renderPage(1);
-        if (!firstPageRendered && !this.error()) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (!await this.waitForMeasurableFrame(requestId)) {
+        if (this.requestId === requestId) this.fail('layout', 'HOME.resumeLoadError', new Error('Document frame did not become measurable'));
+        return;
       }
-      if (!firstPageRendered && !this.error()) throw new Error('The first page could not be rendered');
-    } catch {
+      const firstPageRendered = await this.renderPage(1);
+      if (firstPageRendered) await this.renderNearbyPages(1);
+      if (!firstPageRendered && !this.error() && this.requestId === requestId) {
+        this.fail('render', 'HOME.resumeRenderError', new Error('The first PDF page could not be rendered'));
+      }
+    } catch (error: unknown) {
       if (this.requestId === requestId) {
-        this.error.set('Le CV n’a pas pu être chargé. Vérifiez votre connexion puis réessayez.');
-        this.loading.set(false);
-        this.retrying.set(false);
+        const kind = this.classifyError(error);
+        this.fail(kind, kind === 'invalid-pdf' ? 'HOME.resumeInvalidPdf' : 'HOME.resumeLoadError', error);
       }
     }
   }
@@ -146,6 +167,7 @@ export class ResumePdfViewerService {
     const frame = this.frame;
     if (!frame) return;
     this.resizeObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
     this.resizeObserver = new ResizeObserver(() => {
       if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
       this.resizeFrame = requestAnimationFrame(() => {
@@ -164,10 +186,65 @@ export class ResumePdfViewerService {
     this.resizeObserver.observe(frame);
   }
 
+  private waitForMeasurableFrame(requestId: number): Promise<boolean> {
+    const frame = this.frame;
+    if (!frame) return Promise.resolve(false);
+    if (frame.clientWidth > 0) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const view = this.document.defaultView;
+      const startedAt = Date.now();
+      let frameId = 0;
+      const finish = (measurable: boolean): void => {
+        if (frameId) cancelAnimationFrame(frameId);
+        view?.visualViewport?.removeEventListener('resize', check);
+        resolve(measurable);
+      };
+      const check = (): void => {
+        if (requestId !== this.requestId) return finish(false);
+        if (frame.clientWidth > 0) return finish(true);
+        if (Date.now() - startedAt >= 5000) return finish(false);
+        frameId = requestAnimationFrame(check);
+      };
+      view?.visualViewport?.addEventListener('resize', check, { passive: true, once: true });
+      frameId = requestAnimationFrame(check);
+    });
+  }
+
+  private fail(kind: PdfViewerErrorKind, messageKey: string, error?: unknown): void {
+    this.errorKind.set(kind);
+    this.error.set(messageKey);
+    this.loading.set(false);
+    this.rendered.set(false);
+    this.retrying.set(false);
+    this.page.set(1);
+    this.pageCount.set(0);
+    this.cancelRenderTasks();
+    this.pagesHost?.replaceChildren();
+    this.renderedPages.clear();
+    if (error && isDevMode()) {
+      const name = error instanceof Error ? error.name : 'UnknownError';
+      const detail = error instanceof Error
+        ? error.message.replace(/https?:\/\/[^\s'"<>]+/gi, '[resource]').slice(0, 160)
+        : '';
+      console.warn(`[Resume PDF viewer] ${kind} failure (${name})${detail ? `: ${detail}` : ''}. The resource URL is omitted.`);
+    }
+  }
+
+  private classifyError(error: unknown): 'network' | 'worker' | 'invalid-pdf' | 'render' | 'unknown' {
+    const name = error instanceof Error ? error.name : '';
+    const message = error instanceof Error ? error.message : String(error ?? '');
+    if (/worker|fake worker|worker-src|worker script/i.test(`${name} ${message}`)) return 'worker';
+    if (/invalidpdf|missingpdf|unexpectedresponse|formaterror/i.test(name)) return 'invalid-pdf';
+    if (/network|fetch|cors|http|failed to load/i.test(`${name} ${message}`)) return 'network';
+    if (/render/i.test(name)) return 'render';
+    return 'unknown';
+  }
+
   private observePages(): void {
     const host = this.pagesHost;
     if (!host) return;
     this.pageObserver?.disconnect();
+    if (typeof IntersectionObserver === 'undefined') return;
     this.pageObserver = new IntersectionObserver((entries) => {
       let mostVisiblePage = 0;
       let highestRatio = 0;
@@ -186,7 +263,7 @@ export class ResumePdfViewerService {
   }
 
   private async renderNearbyPages(center = this.page()): Promise<void> {
-    if (!this.pdf || !this.pagesHost) return;
+    if (!this.pdf || !this.pagesHost || !this.rendered()) return;
     for (const page of this.renderedPages) {
       if (page >= center - 1 && page <= center + 1) continue;
       this.clearCanvas(page);
@@ -215,8 +292,10 @@ export class ResumePdfViewerService {
       const availableWidth = Math.max(0, frame.clientWidth - 32);
       if (!availableWidth) return false;
       const viewport = page.getViewport({ scale: Math.min(3, availableWidth / baseViewport.width * this.zoom()) });
-      const dpr = Math.min(this.document.defaultView?.devicePixelRatio || 1, 1.75);
-      const ratio = Math.max(0.5, Math.min(dpr, Math.sqrt(4_500_000 / (viewport.width * viewport.height))));
+      const isCompactViewport = (this.document.defaultView?.innerWidth ?? 1024) <= 600;
+      const dpr = Math.min(this.document.defaultView?.devicePixelRatio || 1, isCompactViewport ? 1.5 : 1.75);
+      const maxCanvasPixels = isCompactViewport ? 3_000_000 : 4_500_000;
+      const ratio = Math.min(dpr, Math.sqrt(maxCanvasPixels / (viewport.width * viewport.height)));
       canvas.width = Math.max(1, Math.floor(viewport.width * ratio));
       canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
       canvas.style.width = `${Math.floor(viewport.width)}px`;
@@ -238,9 +317,8 @@ export class ResumePdfViewerService {
       return true;
     } catch (error: unknown) {
       if (!(error instanceof Error && error.name === 'RenderingCancelledException') && requestId === this.renderRequestId) {
-        this.error.set('Impossible d’afficher le CV. Vérifiez votre connexion puis réessayez.');
-        this.loading.set(false);
-        this.retrying.set(false);
+        const kind = this.classifyError(error);
+        this.fail(kind === 'network' || kind === 'worker' ? kind : 'render', 'HOME.resumeRenderError', error);
       }
       return false;
     } finally {

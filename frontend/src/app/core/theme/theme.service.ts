@@ -9,7 +9,7 @@ const ACCENTS: ThemeAccent[] = ['red', 'orange', 'green', 'blue', 'pink'];
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
-  readonly mode = signal<ThemeMode>(this.read('portfolio-theme', 'light') as ThemeMode);
+  readonly mode = signal<ThemeMode>(this.readThemeMode());
   readonly accent = signal<ThemeAccent>(this.readAccent());
 
   constructor() { this.apply(); }
@@ -39,5 +39,10 @@ export class ThemeService {
   private readAccent(): ThemeAccent {
     const value = this.read('portfolio-accent', 'red');
     return ACCENTS.includes(value as ThemeAccent) ? value as ThemeAccent : 'red';
+  }
+
+  private readThemeMode(): ThemeMode {
+    const value = this.read('portfolio-theme', 'dark');
+    return value === 'light' || value === 'dark' ? value : 'dark';
   }
 }

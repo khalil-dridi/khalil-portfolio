@@ -4,11 +4,21 @@ import { I18nService } from './i18n.service';
 
 describe('I18nService', () => {
   let service: I18nService;
+  let previousPreference: string | null;
+  let previousDocumentLanguage: string;
 
   beforeEach(() => {
+    previousPreference = localStorage.getItem('portfolio-language');
+    previousDocumentLanguage = document.documentElement.lang;
     localStorage.removeItem('portfolio-language');
     TestBed.configureTestingModule({});
     service = TestBed.inject(I18nService);
+  });
+
+  afterEach(() => {
+    if (previousPreference === null) localStorage.removeItem('portfolio-language');
+    else localStorage.setItem('portfolio-language', previousPreference);
+    document.documentElement.lang = previousDocumentLanguage;
   });
 
   it('defaults to French and updates the document language', () => {
@@ -24,6 +34,13 @@ describe('I18nService', () => {
     expect(localStorage.getItem('portfolio-language')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(service.translate('NAV.home')).toBe('Home');
+
+    service.setLanguage('fr');
+    expect(service.language()).toBe('fr');
+    expect(service.locale()).toBe('fr-FR');
+    expect(localStorage.getItem('portfolio-language')).toBe('fr');
+    expect(document.documentElement.lang).toBe('fr');
+    expect(service.translate('NAV.home')).toBe('Accueil');
   });
 
   it('uses French for an unsupported stored language', () => {
@@ -38,12 +55,22 @@ describe('I18nService', () => {
 describe('DynamicContentTranslationService', () => {
   let i18n: I18nService;
   let content: DynamicContentTranslationService;
+  let previousPreference: string | null;
+  let previousDocumentLanguage: string;
 
   beforeEach(() => {
+    previousPreference = localStorage.getItem('portfolio-language');
+    previousDocumentLanguage = document.documentElement.lang;
     localStorage.removeItem('portfolio-language');
     TestBed.configureTestingModule({});
     i18n = TestBed.inject(I18nService);
     content = TestBed.inject(DynamicContentTranslationService);
+  });
+
+  afterEach(() => {
+    if (previousPreference === null) localStorage.removeItem('portfolio-language');
+    else localStorage.setItem('portfolio-language', previousPreference);
+    document.documentElement.lang = previousDocumentLanguage;
   });
 
   it('keeps the database value in French and falls back when no English mapping exists', () => {

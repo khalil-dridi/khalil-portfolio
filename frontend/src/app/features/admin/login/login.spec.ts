@@ -6,8 +6,10 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { Login } from './login';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 
 describe('Login', () => {
+  isolateTestLanguage('en');
   let fixture: ComponentFixture<Login>;
   let component: Login;
   let auth: jasmine.SpyObj<AuthService>;

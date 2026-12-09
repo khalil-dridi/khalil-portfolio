@@ -70,6 +70,13 @@
     "previousPage": "Page précédente",
     "nextPage": "Page suivante",
     "loadingPages": "Chargement des pages…",
+    "resumeLoadError": "Le CV n’a pas pu être affiché avec le lecteur intégré.",
+    "resumeInvalidLink": "Le lien du CV n’est pas valide.",
+    "resumeInvalidPdf": "Le fichier du CV est indisponible ou illisible.",
+    "resumeRenderError": "Le lecteur intégré n’a pas pu afficher le CV.",
+    "resumeUnavailable": "Navigation des pages indisponible",
+    "nativeResumeTitle": "Aperçu natif du CV",
+    "openResumeInBrowser": "Ouvrir le CV dans le navigateur",
     "zoomDocument": "Zoom du document",
     "reduceZoom": "Réduire le zoom",
     "increaseZoom": "Augmenter le zoom",
@@ -406,7 +413,8 @@
     "current": "Poste actuel",
     "description": "Description",
     "website": "Site de l’entreprise",
-    "empty": "Aucune expérience pour le moment"
+    "empty": "Aucune expérience pour le moment",
+    "present": "Aujourd’hui"
   },
   "AUTH": {
     "login": "Connexion",
@@ -442,6 +450,42 @@
     "light": "Clair",
     "dark": "Sombre",
     "accent": "Couleur d’accentuation",
-    "colors": { "red": "Rouge", "orange": "Orange", "green": "Vert", "blue": "Bleu", "pink": "Rose" }
+    "colors": {
+      "red": "Rouge",
+      "orange": "Orange",
+      "green": "Vert",
+      "blue": "Bleu",
+      "pink": "Rose"
+    }
+  },
+  "TECHNOLOGY": {
+    "library": "Bibliothèque de technologies",
+    "title": "Choisir une icône",
+    "help": "Recherchez une technologie ou parcourez les catégories.",
+    "search": "Rechercher une technologie",
+    "searchPlaceholder": "Rechercher par nom…",
+    "noMatching": "Aucune technologie correspondante",
+    "noIcon": "Aucune icône sélectionnée",
+    "select": "Sélectionner",
+    "selectedIcon": "Icône sélectionnée",
+    "tryDifferent": "Essayez un autre terme de recherche.",
+    "confirm": "Confirmer",
+    "selected": "Sélection sélectionnée",
+    "clear": "Effacer la sélection",
+    "chooseHint": "Choisissez une icône pour l’aperçu.",
+    "categoriesLabel": "Catégories de technologies",
+    "availableIcons": "Icônes disponibles",
+    "icon": "icône",
+    "icons": "icônes",
+    "categories": {
+      "all-technologies": "Toutes les technologies",
+      "programming-languages": "Langages de programmation",
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "databases": "Bases de données",
+      "devops-&-cloud": "DevOps et cloud",
+      "tools": "Outils",
+      "mobile": "Mobile"
+    }
   }
 }

@@ -2,10 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpEventType, HttpResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
 import { ProjectService } from '../../public/projects/data-access/project.service';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 import { Project } from '../../public/projects/data-access/project.models';
 import { AdminProjects } from './projects';
 
 describe('AdminProjects', () => {
+  isolateTestLanguage('en');
   let fixture: ComponentFixture<AdminProjects>;
   let api: jasmine.SpyObj<ProjectService>;
   const project: Project = {
@@ -100,7 +102,7 @@ describe('AdminProjects', () => {
     fixture = TestBed.createComponent(AdminProjects);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Retry');
+    expect(fixture.nativeElement.textContent).toContain('Try again');
     expect(fixture.nativeElement.textContent).not.toContain('private backend detail');
   });
 

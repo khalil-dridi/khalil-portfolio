@@ -8,8 +8,10 @@ import { AuthService } from '../../core/auth/auth.service';
 import { of, throwError } from 'rxjs';
 
 import { AdminLayout } from './admin-layout';
+import { isolateTestLanguage } from '../../../../test-support/test-language';
 
 describe('AdminLayout', () => {
+  isolateTestLanguage('en');
   let component: AdminLayout;
   let fixture: ComponentFixture<AdminLayout>;
   let router: Router;

@@ -1,7 +1,10 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, registerLocaleData } from '@angular/common';
+import localeFr from '@angular/common/locales/fr';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import fr from '../../../../public/i18n/fr.json';
 import en from '../../../../public/i18n/en.json';
+
+registerLocaleData(localeFr, 'fr-FR');
 
 export type Language = 'fr' | 'en';
 type Catalog = Record<string, unknown>;

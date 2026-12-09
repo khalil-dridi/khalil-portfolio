@@ -72,19 +72,26 @@
           <div class="resume-loader" role="status" aria-live="polite"><span class="resume-loader-mark" aria-hidden="true"></span><span>{{ 'HOME.loadingResume' | t }}</span></div>
         }
         @if (resumeError()) {
-          <div class="resume-preview-error" role="alert"><p>{{ resumeError() }}</p><button class="resume-retry-button" type="button" (click)="retryResumePreview()">Réessayer</button></div>
+          <section class="resume-fallback" role="alert">
+            <p>{{ resumeError() | t }}</p>
+            @if (resumeDocumentResource(); as resumeResource) {
+              <iframe class="resume-native-viewer" [src]="resumeResource" [title]="'HOME.nativeResumeTitle' | t"></iframe>
+              <a class="resume-native-open" [href]="resumeDocumentUrl()" target="_blank" rel="noopener noreferrer">{{ 'HOME.openResumeInBrowser' | t }}</a>
+            }
+            <button class="resume-retry-button" type="button" (click)="retryResumePreview()">{{ 'COMMON.retry' | t }}</button>
+          </section>
         }
       </div>
       <footer class="resume-modal-footer">
         <div class="resume-page-controls" [attr.aria-label]="'HOME.resumeNavigation' | t">
           <button type="button" class="resume-page-button" [disabled]="resumePage() <= 1 || !resumeRendered()" (click)="showResumePage(resumePage() - 1)" [attr.aria-label]="'HOME.previousPage' | t">‹</button>
-          <span>{{ resumePageCount() ? ('COMMON.page' | t) + ' ' + resumePage() + ' / ' + resumePageCount() : ('HOME.loadingPages' | t) }}</span>
+          <span>{{ resumeError() ? ('HOME.resumeUnavailable' | t) : resumePageCount() ? ('COMMON.page' | t) + ' ' + resumePage() + ' / ' + resumePageCount() : ('HOME.loadingPages' | t) }}</span>
           <button type="button" class="resume-page-button" [disabled]="!resumePageCount() || resumePage() >= resumePageCount() || !resumeRendered()" (click)="showResumePage(resumePage() + 1)" [attr.aria-label]="'HOME.nextPage' | t">›</button>
         </div>
         <div class="resume-zoom-controls" [attr.aria-label]="'HOME.zoomDocument' | t">
-          <button type="button" class="resume-page-button" [disabled]="resumeZoom() <= 0.75" (click)="setResumeZoom(-0.25)" [attr.aria-label]="'HOME.reduceZoom' | t">−</button>
+          <button type="button" class="resume-page-button" [disabled]="!resumeRendered() || resumeZoom() <= 0.75" (click)="setResumeZoom(-0.25)" [attr.aria-label]="'HOME.reduceZoom' | t">−</button>
           <span>{{ (resumeZoom() * 100).toFixed(0) }}%</span>
-          <button type="button" class="resume-page-button" [disabled]="resumeZoom() >= 2" (click)="setResumeZoom(0.25)" [attr.aria-label]="'HOME.increaseZoom' | t">+</button>
+          <button type="button" class="resume-page-button" [disabled]="!resumeRendered() || resumeZoom() >= 2" (click)="setResumeZoom(0.25)" [attr.aria-label]="'HOME.increaseZoom' | t">+</button>
         </div>
         @if (validatedResumeUrl(profile.resumeUrl, profile.cloudinaryCloudName); as resumeUrl) {
           <a class="resume-download-link" [href]="resumeUrl" [attr.download]="fullName(profile) ? fullName(profile) + '-CV' : 'CV'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>{{ 'HOME.downloadResume' | t }}</a>

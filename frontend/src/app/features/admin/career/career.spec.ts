@@ -4,8 +4,10 @@ import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { CareerService } from '../../career/data-access/career.service';
 import { AdminCareer } from './career';
+import { isolateTestLanguage } from '../../../../../test-support/test-language';
 
 describe('AdminCareer', () => {
+  isolateTestLanguage('en');
   let fixture: ComponentFixture<AdminCareer>;
   let api: jasmine.SpyObj<CareerService>;
 

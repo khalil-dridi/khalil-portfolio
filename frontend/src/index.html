@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <style>
-    #startup-splash{--splash-accent:var(--color-primary,#f21d27);position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:var(--color-background,#fbfaff);color:var(--color-text,#111827);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .55s ease,visibility .55s ease}
+    #startup-splash{--splash-accent:var(--color-primary,#f21d27);position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:var(--color-background,#141720);color:var(--color-text,#f5f6fb);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .55s ease,visibility .55s ease}
     #startup-splash[data-theme="dark"]{background:#141720;color:#f5f6fb}#startup-splash[data-theme="light"]{background:#fbfaff;color:#111827}
     #startup-splash[data-accent="orange"]{--splash-accent:#f47a00}#startup-splash[data-accent="green"]{--splash-accent:#08a894}#startup-splash[data-accent="blue"]{--splash-accent:#155bd5}#startup-splash[data-accent="pink"]{--splash-accent:#e719b9}
     #startup-splash:before{content:"";position:absolute;width:min(72vw,620px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--splash-accent) 0,transparent 68%);opacity:.09;filter:blur(12px);animation:splash-breathe 4s ease-in-out infinite}
@@ -31,7 +31,7 @@
   </div>
   <app-root></app-root>
   <script>
-    (function(){try{var s=document.getElementById('startup-splash'),r=document.documentElement;s.dataset.theme=localStorage.getItem('portfolio-theme')||'light';s.dataset.accent=localStorage.getItem('portfolio-accent')||'red';r.dataset.theme=s.dataset.theme;r.dataset.accent=s.dataset.accent}catch(_){}})();
+    (function(){var s=document.getElementById('startup-splash'),r=document.documentElement;var theme='dark',accent='red';try{var savedTheme=localStorage.getItem('portfolio-theme'),savedAccent=localStorage.getItem('portfolio-accent');if(savedTheme==='light'||savedTheme==='dark')theme=savedTheme;if(['red','orange','green','blue','pink'].indexOf(savedAccent)>=0)accent=savedAccent}catch(_){}s.dataset.theme=theme;s.dataset.accent=accent;r.dataset.theme=theme;r.dataset.accent=accent})();
   </script>
 </body>
 </html>

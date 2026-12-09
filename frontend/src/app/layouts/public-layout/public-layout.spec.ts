@@ -3,8 +3,10 @@ import { provideRouter } from '@angular/router';
 import { ThemeService } from '../../core/theme/theme.service';
 
 import { PublicLayout } from './public-layout';
+import { isolateTestLanguage } from '../../../../test-support/test-language';
 
 describe('PublicLayout', () => {
+  isolateTestLanguage('en');
   let component: PublicLayout;
   let fixture: ComponentFixture<PublicLayout>;
 

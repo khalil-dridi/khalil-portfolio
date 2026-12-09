@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TechnologyIconPicker } from './technology-icon-picker';
+import { isolateTestLanguage } from '../../../../test-support/test-language';
 
 describe('TechnologyIconPicker', () => {
+  isolateTestLanguage('en');
   let fixture: ComponentFixture<TechnologyIconPicker>;
 
   beforeEach(async () => {

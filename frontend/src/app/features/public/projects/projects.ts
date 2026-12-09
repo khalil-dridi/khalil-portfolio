@@ -43,6 +43,8 @@ export class Projects implements OnDestroy {
   readonly modal = signal<ProjectModal>('description');
   readonly videoPlaybackError = signal(false);
   private pointerStartX: number | null = null;
+  private suppressCardClickUntil = 0;
+  private suppressClickTimer?: ReturnType<typeof setTimeout>;
   private viewport?: HTMLElement;
   private track?: HTMLElement;
   private resizeObserver?: ResizeObserver;
@@ -71,6 +73,11 @@ export class Projects implements OnDestroy {
     if (offset === count - 1) return 'previous';
     return 'hidden';
   }
+
+  isTrackSlideActive(slidePosition: number): boolean { return slidePosition === this.trackIndex(); }
+  isTrackSlidePrevious(slidePosition: number): boolean { return slidePosition === this.trackIndex() - 1; }
+  isTrackSlideNext(slidePosition: number): boolean { return slidePosition === this.trackIndex() + 1; }
+  isTrackSlideVisible(slidePosition: number): boolean { return Math.abs(slidePosition - this.trackIndex()) <= 1; }
 
   previous(): void {
     const count = this.projects().length;
@@ -107,7 +114,10 @@ export class Projects implements OnDestroy {
     requestAnimationFrame(() => this.trackTransitionEnabled.set(true));
   }
 
-  ngOnDestroy(): void { this.resizeObserver?.disconnect(); }
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    if (this.suppressClickTimer) clearTimeout(this.suppressClickTimer);
+  }
 
   private observeCarousel(): void {
     if (!this.viewport || !this.track) return;
@@ -136,7 +146,8 @@ export class Projects implements OnDestroy {
   }
 
   pointerDown(event: PointerEvent): void {
-    if ((event.pointerType === 'touch' || event.pointerType === 'pen') && !(event.target as HTMLElement).closest('button, a')) {
+    if ((event.pointerType === 'touch' || event.pointerType === 'pen')
+      && !(event.target as HTMLElement).closest('.project-actions, .carousel-arrow, .carousel-pagination, a')) {
       this.pointerStartX = event.clientX;
     }
   }
@@ -146,6 +157,9 @@ export class Projects implements OnDestroy {
     const distance = event.clientX - this.pointerStartX;
     this.pointerStartX = null;
     if (Math.abs(distance) < 45) return;
+    this.suppressCardClickUntil = Date.now() + 500;
+    if (this.suppressClickTimer) clearTimeout(this.suppressClickTimer);
+    this.suppressClickTimer = setTimeout(() => { this.suppressCardClickUntil = 0; }, 500);
     if (distance > 0) this.previous(); else this.next();
   }
 
@@ -162,6 +176,15 @@ export class Projects implements OnDestroy {
     this.selected.set(project);
     this.modal.set(modal);
     if (this.dialog && !this.dialog.nativeElement.open) this.dialog.nativeElement.showModal();
+  }
+
+  openCard(project: Project, event: MouseEvent): void {
+    if (event.detail > 0 && Date.now() < this.suppressCardClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    this.open(project, 'description');
   }
 
   close(): void { this.dialog?.nativeElement.close(); this.selected.set(null); }
