@@ -261,7 +261,11 @@ describe('Projects', () => {
     const actions: HTMLElement = fixture.nativeElement.querySelector('.project-card.is-active .project-actions');
     expect(getComputedStyle(actions).display).toBe('flex');
     expect(getComputedStyle(actions).flexWrap).toBe('wrap');
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.project-card.is-active .project-actions button')) as HTMLElement[];
+    const buttons = Array.from(
+  (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+    '.project-card.is-active .project-actions button'
+  )
+);
     expect(buttons.length).toBe(3);
     for (const button of buttons) {
       expect(getComputedStyle(button).position).toBe('static');
