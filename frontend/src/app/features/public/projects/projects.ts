@@ -48,6 +48,8 @@ export class Projects implements OnDestroy {
   private viewport?: HTMLElement;
   private track?: HTMLElement;
   private resizeObserver?: ResizeObserver;
+  private normalizingTrack = false;
+  private normalizationFrame?: number;
 
   constructor() { this.load(); }
 
@@ -81,7 +83,7 @@ export class Projects implements OnDestroy {
 
   previous(): void {
     const count = this.projects().length;
-    if (count > 1) {
+    if (count > 1 && !this.normalizingTrack) {
       const current = this.activeIndex();
       this.activeIndex.set((current - 1 + count) % count);
       this.trackIndex.set(current === 0 ? 0 : current);
@@ -91,7 +93,7 @@ export class Projects implements OnDestroy {
 
   next(): void {
     const count = this.projects().length;
-    if (count > 1) {
+    if (count > 1 && !this.normalizingTrack) {
       const current = this.activeIndex();
       this.activeIndex.set((current + 1) % count);
       this.trackIndex.set(current === count - 1 ? count + 1 : current + 2);
@@ -100,7 +102,7 @@ export class Projects implements OnDestroy {
   }
 
   goTo(index: number): void {
-    if (index >= 0 && index < this.projects().length) { this.activeIndex.set(index); this.trackIndex.set(this.projects().length > 1 ? index + 1 : 0); this.updateTrackOffset(); }
+    if (!this.normalizingTrack && index >= 0 && index < this.projects().length) { this.activeIndex.set(index); this.trackIndex.set(this.projects().length > 1 ? index + 1 : 0); this.updateTrackOffset(); }
   }
 
   trackTransitionEnd(event: TransitionEvent): void {
@@ -108,14 +110,20 @@ export class Projects implements OnDestroy {
     const count = this.projects().length;
     const position = this.trackIndex();
     if (count < 2 || (position !== 0 && position !== count + 1)) return;
+    this.normalizingTrack = true;
     this.trackTransitionEnabled.set(false);
     this.trackIndex.set(position === 0 ? count : 1);
     this.updateTrackOffset();
-    requestAnimationFrame(() => this.trackTransitionEnabled.set(true));
+    this.normalizationFrame = requestAnimationFrame(() => {
+      this.normalizationFrame = undefined;
+      this.normalizingTrack = false;
+      this.trackTransitionEnabled.set(true);
+    });
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
+    if (this.normalizationFrame !== undefined) cancelAnimationFrame(this.normalizationFrame);
     if (this.suppressClickTimer) clearTimeout(this.suppressClickTimer);
   }
 

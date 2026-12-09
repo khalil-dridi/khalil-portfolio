@@ -57,7 +57,8 @@
   <div class="app-main-column">
     <header class="app-header">
       <button class="menu-toggle" type="button" (click)="menuOpen = !menuOpen" [attr.aria-expanded]="menuOpen" aria-controls="public-navigation" [attr.aria-label]="(menuOpen ? 'NAV.closeMenu' : 'NAV.openMenu') | t">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        @if (menuOpen) { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg> }
+        @else { <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg> }
       </button>
       <div class="header-context"><span class="context-overline">{{ 'HOME.portfolio' | t }}</span><span class="context-path">Khalil Dridi <i>/</i> Portfolio</span></div>
       <app-theme-controls />

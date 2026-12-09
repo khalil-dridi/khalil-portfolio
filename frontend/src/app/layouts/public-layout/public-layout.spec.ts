@@ -39,4 +39,14 @@ describe('PublicLayout', () => {
     expect(component.menuOpen).toBeFalse();
     expect(component.year).toBe(new Date().getFullYear());
   });
+
+  it('renders explicit SVG menu and close icons for mobile navigation', () => {
+    const trigger = fixture.nativeElement.querySelector('.menu-toggle') as HTMLButtonElement;
+    expect(trigger.querySelector('svg path')?.getAttribute('d')).toContain('M4 6');
+    component.menuOpen = true;
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger.querySelector('svg path')?.getAttribute('d')).toContain('m6 6');
+    expect(getComputedStyle(trigger.querySelector('svg') as SVGSVGElement).display).toBe('block');
+  });
 });

@@ -70,8 +70,8 @@
 .projects-intro { margin-bottom: 28px; }
 .project-carousel { min-width: 0; }
 .carousel-viewport { height: auto; min-height: 0; overflow: hidden; overflow: clip; perspective: none; }
-.project-card { width: min(66%, 760px); height: auto; min-height: 0; display: flex; flex-direction: column; border-color: color-mix(in srgb, var(--color-border) 74%, #8191b8); border-radius: 22px; background: color-mix(in srgb, var(--color-surface) 88%, #111827); box-shadow: 0 24px 70px rgb(0 0 0 / 38%); }
-.project-card.is-active { position: relative; height: auto; border-color: color-mix(in srgb, var(--color-primary) 76%, #ec8cff); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 34%, transparent), 0 0 48px var(--color-primary-shadow), 0 32px 80px rgb(0 0 0 / 48%); }
+.project-card { width: min(66%, 760px); height: auto; min-height: 0; display: flex; flex-direction: column; border-color: var(--color-border); border-radius: 22px; background: var(--color-surface); box-shadow: 0 24px 70px rgb(0 0 0 / 38%); }
+.project-card.is-active { position: relative; height: auto; border-color: color-mix(in srgb, var(--color-primary) 76%, var(--color-border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 34%, transparent), 0 0 48px var(--color-primary-shadow), 0 32px 80px rgb(0 0 0 / 48%); }
 .project-card.is-previous { transform: none; }
 .project-card.is-next { transform: none; }
 .projects-page .project-card.is-previous:hover { transform: none; }
@@ -82,8 +82,8 @@
 .project-card.is-active .project-cover img { filter: blur(0) brightness(1.08) contrast(1.06) saturate(1.08); opacity: 1; }
 .project-card.is-previous .project-cover img, .project-card.is-next .project-cover img { filter: blur(3.5px) brightness(.76) contrast(.96) saturate(.78); opacity: .84; }
 .project-card.is-active:hover .project-cover img { transform: scale(1.025); }
-.project-cover.cover-fallback { display: grid; place-items: center; background: radial-gradient(ellipse at 72% 25%, var(--color-primary-soft), transparent 52%), linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 72%, #101526), color-mix(in srgb, var(--color-primary) 15%, var(--color-background))); }
-.cover-monogram { color: color-mix(in srgb, var(--color-primary) 58%, white); font-size: clamp(90px, 18vw, 190px); font-weight: 800; letter-spacing: -.1em; opacity: .22; text-shadow: 0 0 55px var(--color-primary-shadow); }
+.project-cover.cover-fallback { display: grid; place-items: center; background: radial-gradient(ellipse at 72% 25%, var(--color-primary-soft), transparent 52%), linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 72%, var(--color-background)), color-mix(in srgb, var(--color-primary) 15%, var(--color-background))); }
+.cover-monogram { color: var(--color-primary); font-size: clamp(90px, 18vw, 190px); font-weight: 800; letter-spacing: -.1em; opacity: .22; text-shadow: 0 0 55px var(--color-primary-shadow); }
 .cover-shade { position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, transparent, rgb(7 10 18 / 25%)); }
 .cover-index { position: absolute; z-index: 1; right: 18px; bottom: 16px; display: flex; align-items: center; gap: 8px; color: rgb(255 255 255 / 83%); font: 700 10px/1 ui-monospace, monospace; letter-spacing: .12em; text-shadow: 0 1px 8px #000; }
 .cover-index i { width: 22px; height: 1px; background: var(--color-primary); box-shadow: 0 0 10px var(--color-primary); }
@@ -142,12 +142,13 @@
   .project-card { width: 88%; }
 }
 
-/* Classic sliding track: each project occupies one horizontal slot. */
-.carousel-viewport { display: block; height: clamp(440px, 46vw, 610px); overflow: hidden; perspective: none; }
-.carousel-track { display: flex; align-items: stretch; gap: 24px; width: 100%; height: 100%; will-change: transform; transition: transform .62s cubic-bezier(.22,.75,.25,1); }
+/* Keep the existing sliding track while letting every card contribute its natural height. */
+.projects-page { overflow-x: clip; overflow-y: visible; }
+.carousel-viewport { display: block; height: auto; min-height: 0; overflow-x: clip; overflow-y: visible; perspective: none; }
+.carousel-track { display: flex; align-items: stretch; gap: 24px; width: 100%; height: auto; will-change: transform; transition: transform .62s cubic-bezier(.22,.75,.25,1); }
 .carousel-track.no-transition { transition: none; }
-.carousel-slide { flex: 0 0 min(76%, 760px); height: 100%; min-width: 0; }
-.projects-page .carousel-viewport .project-card { position: relative; inset: auto; width: 100%; height: 100%; min-height: 0; transform: none; visibility: visible; opacity: .68; pointer-events: none; transition: opacity .4s ease, border-color .4s ease, box-shadow .4s ease; }
+.carousel-slide { flex: 0 0 min(76%, 760px); display: flex; min-width: 0; }
+.projects-page .carousel-viewport .project-card { position: relative; inset: auto; width: 100%; height: auto; min-height: 100%; min-width: 0; display: flex; flex-direction: column; transform: none; visibility: visible; opacity: .68; pointer-events: none; transition: opacity .4s ease, border-color .4s ease, box-shadow .4s ease; }
 .projects-page .carousel-viewport .project-card.is-active { opacity: 1; pointer-events: auto; transform: none; }
 .projects-page .carousel-viewport .project-card.is-previous,
 .projects-page .carousel-viewport .project-card.is-next { transform: none; }
@@ -155,18 +156,37 @@
 .projects-page .carousel-viewport .project-card.is-next:hover { transform: none; }
 .carousel-arrow { z-index: 6; }
 @media (max-width: 850px) {
+  .carousel-viewport { height: auto; }
   .carousel-track { gap: 18px; }
   .carousel-slide { flex-basis: 80%; }
-  .carousel-viewport { height: clamp(440px, 62vw, 560px); }
 }
 @media (max-width: 640px) {
   .carousel-track { gap: 14px; }
-  .carousel-slide { flex-basis: 84%; }
-  .carousel-viewport { height: auto; min-height: 485px; }
-  .projects-page .carousel-viewport .project-card { height: auto; min-height: 485px; }
+  .carousel-slide { flex-basis: 86%; }
+  .project-content { min-width: 0; padding: clamp(18px, 5vw, 25px); }
+  .project-copy h2 { display: block; overflow: visible; font-size: clamp(25px, 8vw, 34px); line-height: 1.12; overflow-wrap: anywhere; }
+  .project-description { display: block; min-height: 0; max-width: none; overflow: visible; font-size: 13px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+  .card-technologies li { max-width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .project-card .project-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; padding-top: 16px; padding-bottom: 2px; }
+  .project-card .project-actions button { min-width: 0; min-height: 46px; padding-inline: 8px; font-size: 11px; white-space: normal; }
+  .project-card .project-actions button:last-child { grid-column: 1 / -1; }
   .carousel-arrow { top: auto; bottom: -51px; }
   .carousel-arrow:hover { transform: none; }
 }
+.project-card { color: var(--color-text); background: var(--color-surface); border-color: var(--color-border); }
+.project-card.is-active { border-color: color-mix(in srgb, var(--color-primary) 76%, var(--color-border)); }
+.project-content { min-width: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary-soft) 24%, transparent), transparent 50%), color-mix(in srgb, var(--color-surface) 96%, var(--color-background)); }
+.project-copy { min-width: 0; }
+.project-copy h2 { color: var(--color-text); overflow-wrap: anywhere; }
+.project-description { min-height: 0; color: var(--color-text-secondary); white-space: pre-line; overflow-wrap: anywhere; }
+.project-kicker { color: var(--color-primary); }
+.card-technologies li { max-width: 100%; border-color: color-mix(in srgb, var(--color-primary) 23%, var(--color-border)); background: color-mix(in srgb, var(--color-primary-soft) 58%, var(--color-surface)); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.card-technologies li:first-child { border-color: color-mix(in srgb, var(--color-primary) 48%, var(--color-border)); color: var(--color-primary); }
+.project-card .project-actions button { min-height: 46px; border-color: var(--color-border); background: color-mix(in srgb, var(--color-surface) 88%, var(--color-background)); color: var(--color-text); }
+.project-card .project-actions .primary-action { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.project-card .project-actions button svg, .carousel-arrow svg { display: block; width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.carousel-arrow { border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border)); }
+.carousel-arrow svg { width: 21px; height: 21px; }
 @media (prefers-reduced-motion: reduce) {
   .carousel-track { transition-duration: .01ms; }
   .projects-page .carousel-viewport .project-card { transition-duration: .01ms; }
@@ -188,3 +208,32 @@
 @media (prefers-reduced-motion: reduce) {
   .project-card-open, .project-card { transition-duration: .01ms !important; }
 }
+
+/* Intrinsic card sizing and theme-aware content surface. */
+.project-card { color: var(--color-text); background: var(--color-surface); }
+.project-card.is-active { border-color: color-mix(in srgb, var(--color-primary) 76%, var(--color-border)); }
+.project-content { height: auto; min-width: 0; flex: 1 0 auto; background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary-soft) 24%, transparent), transparent 50%), color-mix(in srgb, var(--color-surface) 96%, var(--color-background)); }
+.project-copy { min-width: 0; }
+.project-copy h2 { display: block; margin: 0; overflow: visible; color: var(--color-text); line-height: 1.12; overflow-wrap: anywhere; -webkit-line-clamp: unset; }
+.project-description { display: block; min-height: 0; max-width: 550px; margin: 13px 0 0; overflow: visible; color: var(--color-text-secondary); white-space: pre-line; overflow-wrap: anywhere; -webkit-line-clamp: unset; }
+.project-kicker { color: var(--color-primary); }
+.card-technologies li { max-width: 100%; overflow: visible; border-color: color-mix(in srgb, var(--color-primary) 23%, var(--color-border)); background: color-mix(in srgb, var(--color-primary-soft) 58%, var(--color-surface)); color: var(--color-text-secondary); text-overflow: clip; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.card-technologies li:first-child { border-color: color-mix(in srgb, var(--color-primary) 48%, var(--color-border)); color: var(--color-primary); }
+.project-card .project-actions { margin-top: auto; }
+.project-card .project-actions button { min-width: 0; min-height: 46px; border-color: var(--color-border); background: color-mix(in srgb, var(--color-surface) 88%, var(--color-background)); color: var(--color-text); white-space: normal; }
+.project-card .project-actions .primary-action { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.project-card .project-actions button svg, .carousel-arrow svg, .modal-close svg, .github-icon svg { display: block; width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.carousel-arrow svg { width: 21px; height: 21px; }
+.modal-close svg { width: 18px; height: 18px; }
+.github-icon svg { width: 27px; height: 27px; }
+.unavailable-icon { display: block; width: 32px; height: 32px; margin: 0 auto; fill: none; stroke: var(--color-primary); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) {
+  .project-content { padding: clamp(18px, 5vw, 25px); }
+  .project-copy h2 { font-size: clamp(25px, 8vw, 34px); }
+  .project-description { margin-top: 10px; font-size: 13px; line-height: 1.65; }
+  .project-card .project-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; padding: 16px 0 2px; }
+  .project-card .project-actions button { min-height: 46px; padding-inline: 8px; font-size: 11px; }
+  .project-card .project-actions button:last-child { grid-column: 1 / -1; }
+}
+.projects-page .project-copy h2 { display: block; overflow: visible; -webkit-line-clamp: unset; }
+.projects-page .project-description { display: block; overflow: visible; -webkit-line-clamp: unset; }

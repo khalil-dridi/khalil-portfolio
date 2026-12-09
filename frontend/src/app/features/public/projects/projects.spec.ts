@@ -4,11 +4,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Project } from './data-access/project.models';
 import { Projects } from './projects';
 import { isolateTestLanguage } from '../../../../../test-support/test-language';
+import { DynamicContentTranslationService } from '../../../core/i18n/dynamic-content-translation.service';
+import { I18nService } from '../../../core/i18n/i18n.service';
+import { ThemeService } from '../../../core/theme/theme.service';
 
 describe('Projects', () => {
   isolateTestLanguage('en');
   let fixture: ComponentFixture<Projects>;
   let http: HttpTestingController;
+  let previousTheme: string | null;
+  let previousAccent: string | null;
+  let previousThemeAttribute: string | undefined;
+  let previousAccentAttribute: string | undefined;
 
   const project: Project = {
     id: 7,
@@ -21,6 +28,12 @@ describe('Projects', () => {
   };
 
   beforeEach(() => {
+    previousTheme = localStorage.getItem('portfolio-theme');
+    previousAccent = localStorage.getItem('portfolio-accent');
+    previousThemeAttribute = document.documentElement.dataset['theme'];
+    previousAccentAttribute = document.documentElement.dataset['accent'];
+    localStorage.removeItem('portfolio-theme');
+    localStorage.removeItem('portfolio-accent');
     TestBed.configureTestingModule({
       imports: [Projects],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -30,7 +43,13 @@ describe('Projects', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    if (previousTheme === null) localStorage.removeItem('portfolio-theme'); else localStorage.setItem('portfolio-theme', previousTheme);
+    if (previousAccent === null) localStorage.removeItem('portfolio-accent'); else localStorage.setItem('portfolio-accent', previousAccent);
+    if (previousThemeAttribute === undefined) delete document.documentElement.dataset['theme']; else document.documentElement.dataset['theme'] = previousThemeAttribute;
+    if (previousAccentAttribute === undefined) delete document.documentElement.dataset['accent']; else document.documentElement.dataset['accent'] = previousAccentAttribute;
+  });
 
   it('shows loading, then renders a responsive cover and technology badges', () => {
     expect(fixture.componentInstance.loading()).toBeTrue();
@@ -45,6 +64,80 @@ describe('Projects', () => {
     expect(fixture.nativeElement.querySelector('.project-cover img')).toBeNull();
     expect(fixture.nativeElement.querySelector('.cover-fallback')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.project-actions button').length).toBe(3);
+  });
+
+  it('updates project title and description translations immediately and falls back to API copy', () => {
+    http.expectOne('/api/projects').flush([project]);
+    fixture.detectChanges();
+    const i18n = TestBed.inject(I18nService);
+    const content = TestBed.inject(DynamicContentTranslationService);
+    const originalTranslate = content.translate.bind(content);
+    expect(fixture.nativeElement.querySelector('.project-copy h2').textContent.trim()).toBe(project.title);
+    spyOn(content, 'translate').and.callFake((entity, id, field, original) => {
+      if (entity === 'PROJECTS' && id === project.id) return `${i18n.language().toUpperCase()}: ${original}`;
+      return originalTranslate(entity, id, field, original);
+    });
+    i18n.setLanguage('fr');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.project-copy h2').textContent.trim()).toBe(`FR: ${project.title}`);
+    i18n.setLanguage('en');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.project-copy h2').textContent.trim()).toBe(`EN: ${project.title}`);
+    expect(fixture.nativeElement.querySelector('.project-description').textContent.trim()).toBe(`EN: ${project.description}`);
+    fixture.nativeElement.querySelector('.project-actions button:last-child').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.dialog-panel h2').textContent.trim()).toBe(`EN: ${project.title}`);
+    expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(`EN: ${project.description}`);
+  });
+
+  it('uses theme tokens for card text, surfaces, borders, and the selected accent', async () => {
+    http.expectOne('/api/projects').flush([project]);
+    fixture.detectChanges();
+    const theme = TestBed.inject(ThemeService);
+    const title = fixture.nativeElement.querySelector('.project-copy h2') as HTMLElement;
+    const description = fixture.nativeElement.querySelector('.project-description') as HTMLElement;
+    const card = fixture.nativeElement.querySelector('.project-card') as HTMLElement;
+    const darkTitle = getComputedStyle(title).color;
+    const darkSurface = getComputedStyle(card).backgroundColor;
+    theme.toggleMode();
+    fixture.detectChanges();
+    expect(getComputedStyle(title).color).not.toBe(darkTitle);
+    expect(getComputedStyle(title).color).toBe('rgb(17, 24, 39)');
+    expect(getComputedStyle(description).color).toBe('rgb(97, 107, 125)');
+    expect(getComputedStyle(card).backgroundColor).not.toBe(darkSurface);
+    const kicker = fixture.nativeElement.querySelector('.project-kicker') as HTMLElement;
+    const previousAccent = getComputedStyle(kicker).color;
+    const primaryAction = fixture.nativeElement.querySelector('.project-actions .primary-action') as HTMLElement;
+    const previousActionAccent = getComputedStyle(primaryAction).backgroundColor;
+    theme.setAccent('green');
+    fixture.detectChanges();
+    await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    fixture.detectChanges();
+    expect(getComputedStyle(kicker).color).not.toBe(previousAccent);
+    expect(getComputedStyle(primaryAction).backgroundColor).not.toBe(previousActionAccent);
+  });
+
+  it('keeps long titles, descriptions, technology badges, and all actions visible', () => {
+    const longTitle = 'A very long portfolio project title that must wrap across multiple lines on small screens';
+    const longDescription = 'A detailed project description. '.repeat(30).trimEnd();
+    const technologies = 'A technology label with an unusually long name, Angular, Spring Boot, MySQL';
+    http.expectOne('/api/projects').flush([{ ...project, title: longTitle, description: longDescription, technologies }]);
+    fixture.detectChanges();
+    const viewport = fixture.nativeElement.querySelector('.carousel-viewport') as HTMLElement;
+    const card = fixture.nativeElement.querySelector('.project-card.is-active') as HTMLElement;
+    const title = fixture.nativeElement.querySelector('.project-copy h2') as HTMLElement;
+    const description = fixture.nativeElement.querySelector('.project-description') as HTMLElement;
+    expect(title.textContent.trim()).toBe(longTitle);
+    expect(description.textContent.trim()).toBe(longDescription);
+    expect(getComputedStyle(title).display).toBe('block');
+    expect(getComputedStyle(title).overflow).toBe('visible');
+    expect(getComputedStyle(description).display).toBe('block');
+    expect(getComputedStyle(description).overflow).toBe('visible');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.card-technologies li')).whiteSpace).toBe('normal');
+    expect(card.scrollHeight).toBeLessThanOrEqual(viewport.scrollHeight);
+    const actions = fixture.nativeElement.querySelectorAll('.project-card.is-active .project-actions button') as NodeListOf<HTMLButtonElement>;
+    expect(actions.length).toBe(3);
+    for (const action of Array.from(actions)) expect(getComputedStyle(action).minHeight).toBe('46px');
   });
 
   it('limits card technology badges and reports the remaining count', () => {
@@ -72,8 +165,13 @@ describe('Projects', () => {
     const track: HTMLElement = fixture.nativeElement.querySelector('.carousel-track');
     expect(track.children.length).toBe(5); // Three projects plus boundary clones.
     expect(track.style.transform).toContain('translateX(');
-    expect(fixture.nativeElement.querySelectorAll('.carousel-slide[aria-hidden="true"]').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.carousel-slide[aria-hidden="true"]').length).toBe(3);
     expect(fixture.nativeElement.querySelectorAll('.project-card-open').length).toBe(3);
+    const previousArrow = fixture.nativeElement.querySelector('.previous-arrow') as HTMLButtonElement;
+    const nextArrow = fixture.nativeElement.querySelector('.next-arrow') as HTMLButtonElement;
+    expect(previousArrow.getAttribute('aria-label')).toBeTruthy();
+    expect(previousArrow.querySelector('svg path')).not.toBeNull();
+    expect(nextArrow.querySelector('svg path')).not.toBeNull();
     const activeImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-active .project-cover img');
     const sideImage: HTMLImageElement = fixture.nativeElement.querySelector('.project-card.is-next .project-cover img');
     expect(getComputedStyle(activeImage).filter).toContain('blur(0px)');
@@ -111,6 +209,30 @@ describe('Projects', () => {
     expect(fixture.componentInstance.position(0)).toBe('active');
   });
 
+  it('normalizes both clone boundaries in a two-project carousel', async () => {
+    http.expectOne('/api/projects').flush([project, { ...project, id: 8, title: 'Project Two' }]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
+    const change = () => component.trackTransitionEnd({ target: track, propertyName: 'transform' } as unknown as TransitionEvent);
+    expect(track.children.length).toBe(4);
+    component.next(); component.next();
+    expect(component.activeIndex()).toBe(0);
+    expect(component.trackIndex()).toBe(3);
+    change();
+    expect(component.trackIndex()).toBe(1);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    component.previous();
+    expect(component.activeIndex()).toBe(1);
+    expect(component.trackIndex()).toBe(0);
+    change();
+    expect(component.trackIndex()).toBe(2);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    component.previous();
+    expect(component.activeIndex()).toBe(0);
+    expect(component.trackIndex()).toBe(1);
+  });
+
   it('keeps cards flat on mouse movement and lays actions out with wrapping flexbox', () => {
     http.expectOne('/api/projects').flush([project, { ...project, id: 8, title: 'Project Two' }]);
     fixture.detectChanges();
@@ -129,8 +251,13 @@ describe('Projects', () => {
     expect(buttons.length).toBe(3);
     for (const button of buttons) {
       expect(getComputedStyle(button).position).toBe('static');
-      expect(getComputedStyle(button).minHeight).toBe('42px');
+      expect(getComputedStyle(button).minHeight).toBe('46px');
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(getComputedStyle(button.querySelector('svg')!).display).toBe('block');
     }
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    buttons[0].focus();
+    expect(getComputedStyle(buttons[0]).outlineStyle).toBe('solid');
   });
 
   it('normalizes the track after wrapping without changing the active project', () => {
@@ -149,6 +276,62 @@ describe('Projects', () => {
     fixture.detectChanges();
     expect(component.trackIndex()).toBe(3);
     expect(component.activeIndex()).toBe(2);
+  });
+
+  it('loops both directions, synchronizes pagination, and ignores input during clone normalization', async () => {
+    http.expectOne('/api/projects').flush([
+      project,
+      { ...project, id: 8, title: 'Project Two' },
+      { ...project, id: 9, title: 'Project Three' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const track = fixture.nativeElement.querySelector('.carousel-track') as HTMLElement;
+    const change = () => component.trackTransitionEnd({ target: track, propertyName: 'transform' } as unknown as TransitionEvent);
+
+    component.next(); component.next(); component.next();
+    expect(component.activeIndex()).toBe(0);
+    expect(component.trackIndex()).toBe(4);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.carousel-pagination button[aria-current="true"]')).toBeTruthy();
+    change(); fixture.detectChanges();
+    expect(component.trackIndex()).toBe(1);
+    expect(component.trackTransitionEnabled()).toBeFalse();
+    component.next();
+    expect(component.activeIndex()).toBe(0);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    fixture.detectChanges();
+    component.next();
+    expect(component.activeIndex()).toBe(1);
+    component.previous();
+    expect(component.activeIndex()).toBe(0);
+    component.previous();
+    expect(component.activeIndex()).toBe(2);
+    expect(component.trackIndex()).toBe(0);
+    change(); fixture.detectChanges();
+    expect(component.trackIndex()).toBe(3);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    fixture.detectChanges();
+    component.previous(); component.previous();
+    expect(component.activeIndex()).toBe(0);
+    expect(fixture.nativeElement.querySelector('.carousel-pagination button[aria-current="true"]')?.getAttribute('aria-label')).toContain('Project');
+  });
+
+  it('keeps clones out of the keyboard tab order while preserving pointer preview actions', () => {
+    http.expectOne('/api/projects').flush([
+      project,
+      { ...project, id: 8, title: 'Project Two' },
+      { ...project, id: 9, title: 'Project Three' },
+    ]);
+    fixture.detectChanges();
+    const clone = fixture.nativeElement.querySelector('.carousel-slide[aria-hidden="true"]');
+    expect(clone).not.toBeNull();
+    expect(clone.querySelectorAll('button:not([tabindex="-1"])').length).toBe(0);
+    expect(clone.querySelector('.project-card-open')).not.toBeNull();
+    (clone.querySelector('.project-card-open') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selected()?.id).toBe(9);
+    expect(fixture.componentInstance.modal()).toBe('description');
   });
 
   it('shows a useful empty state when the API returns no projects', () => {

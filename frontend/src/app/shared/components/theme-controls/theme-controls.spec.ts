@@ -21,11 +21,25 @@ describe('ThemeControls settings panel', () => {
 
   it('toggles the panel from the accessible settings button', () => {
     const trigger = fixture.nativeElement.querySelector('.settings-trigger') as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-label')).toBe('Ouvrir les paramètres');
+    const gear = trigger.querySelector('svg') as SVGSVGElement;
+    expect(gear.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(gear.querySelectorAll('path').length).toBeGreaterThan(0);
+    expect(getComputedStyle(gear).display).toBe('block');
     trigger.click(); fixture.detectChanges();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
     trigger.click(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('keeps the selected accent marker visible beside the gear icon', () => {
+    theme.setAccent('pink');
+    fixture.detectChanges();
+    const marker = fixture.nativeElement.querySelector('.accent-indicator') as HTMLElement;
+    expect(marker).not.toBeNull();
+    expect(marker.getAttribute('data-accent')).toBe('pink');
+    expect(getComputedStyle(fixture.nativeElement.querySelector('.settings-trigger')).width).toBe('44px');
   });
 
   it('changes language, mode, and each available accent without closing the panel', () => {
