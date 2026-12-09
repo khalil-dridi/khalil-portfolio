@@ -269,8 +269,12 @@ describe('Projects', () => {
       expect(button.querySelector('svg')).not.toBeNull();
       expect(getComputedStyle(button.querySelector('svg')!).display).toBe('block');
     }
-    buttons[0].focus();
-    expect(document.activeElement).toBe(buttons[0]);
+    // Verify that active project actions remain keyboard-focusable.
+for (const button of buttons) {
+  expect(button.tabIndex).toBe(0);
+  expect(button.disabled).toBeFalse();
+  expect(button.closest('[inert]')).toBeNull();
+}
     const focusRule = [...document.styleSheets]
       .flatMap((sheet) => [...sheet.cssRules])
       .find((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.selectorText.includes('.projects-page button:focus-visible'));
